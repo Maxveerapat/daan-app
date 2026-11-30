@@ -259,6 +259,11 @@
     background: var(--s1); border: none; font-size: 15px; color: var(--text); text-decoration: none; white-space: nowrap; overflow: hidden;
   }
   .chip-link::after { content: "›"; color: var(--muted); font-size: 20px; line-height: 1; }
+  .safe-note { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--s1); }
+  .safe-note i { width: 20px; height: 20px; flex-shrink: 0; color: var(--blue); margin-top: 1px; }
+  .safe-note i svg { width: 100%; height: 100%; }
+  .safe-note b { display: block; font-size: 14px; font-weight: 700; }
+  .safe-note span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: 1px; }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .st { display: grid; grid-template-columns: 18px 1fr; column-gap: 7px; align-items: center; background: var(--s1); border-radius: 14px; padding: 9px 11px; }
   .st i { grid-row: span 2; display: flex; color: var(--muted); } .st i svg { width: 20px; height: 20px; }
@@ -697,6 +702,7 @@
           <div class="step-b pad">
             <div class="seg" id="catSeg"></div>
             <div class="chips" id="typeChips"></div>
+            <div id="typeNote"></div>
           </div>
         </section>
         <section class="step" data-step="where">
@@ -786,7 +792,7 @@ const I18N = {
     yourPlaces: "สถานที่ของคุณ", placeNameL: "ตั้งชื่อสถานที่", placeLocal: "บันทึกไว้ในเครื่องนี้เท่านั้น เลื่อนแผนที่ให้หมุดตรงสถานที่",
     placeSaved: n => `บันทึก “${n}” แล้ว`,
     tabNear: "แถวนี้", tabReport: "รายงาน", nearTitle: n => `${n} รายงานแถวนี้`, live: "สด",
-    secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
+    noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง จุดตรวจช่วยลดอุบัติเหตุจากเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน จุดตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
     lastL: "ยืนยันล่าสุด", reportsL: "รายงานรวม", timesN: n => `${n} ครั้ง`, distL: "ห่างจากคุณ",
     openG: "เปิด Google Maps", openA: "เปิด Apple Maps", routeTitle: "เส้นทาง",
     share: "แชร์", shareTitle: "glubDD — แจ้งจุดบนถนน", copied: "คัดลอกลิงก์แล้ว", shareErr: "แชร์ไม่สำเร็จ",
@@ -842,7 +848,7 @@ const I18N = {
     yourPlaces: "Your places", placeNameL: "Enter a custom name", placeLocal: "Saved on this device only. Move the map to put the pin on the place.",
     placeSaved: n => `Saved “${n}”`,
     tabNear: "Nearby", tabReport: "Report", nearTitle: n => `${n} report${n === 1 ? "" : "s"} nearby`, live: "Live",
-    secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
+    noDrinkT: "Don't drink and drive", noDrinkR: "Thanks for reporting. Checkpoints help prevent drink-driving crashes.", noDrinkS: "If you've been drinking, let someone else drive or take a ride home. Checkpoints keep everyone safe.", secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
     lastL: "Last seen", reportsL: "Reports merged", timesN: n => `${n}`, distL: "Away",
     openG: "Open Google Maps", openA: "Open Apple Maps", routeTitle: "Route",
     share: "Share", shareTitle: "glubDD — road report", copied: "Link copied", shareErr: "Couldn't share",
@@ -1248,11 +1254,13 @@ function linkRow(cp, cls) {
     <a href="${gmapsUrl(cp)}" target="_blank" rel="noopener">${ICON_GO}${t("openG")}</a>
     <a href="${amapsUrl(cp)}" target="_blank" rel="noopener">${t("openA")}</a></div>`;
 }
+// Alcohol checkpoints carry a road-safety message wherever they are shown or shared.
+const ICON_NODRINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v6M9 21h6"/><path d="M3 3l18 18"/></svg>';
 async function shareReport(id) {
   track("share");
   const cp = checkpoints.find(c => c.id === id); if (!cp) return;
   const appUrl = `${location.origin}/?r=${cp.id}`;
-  const text = `${typeName(cp.type)} · ${labelName(cp.label)} (${agoText(cp.age_minutes)})\nGoogle Maps: ${gmapsUrl(cp)}`;
+  const text = `${typeName(cp.type)} · ${labelName(cp.label)} (${agoText(cp.age_minutes)})${cp.type === "alcohol" ? `\n${t("noDrinkT")}` : ""}\nGoogle Maps: ${gmapsUrl(cp)}`;
   try {
     if (navigator.share) { await navigator.share({ title: t("shareTitle"), text, url: appUrl }); return; }
     await navigator.clipboard.writeText(`${text}\n${appUrl}`);
@@ -1569,6 +1577,7 @@ function openDetail(id) {
       <div class="st"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6 6 0 0 1 3.5 6"/></svg></i><b>${t("peopleN", cp.confirms)}</b><span>${t("confirmedL")}</span></div>
       ${dist == null ? "" : `<div class="st"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.4-7-11.5a7 7 0 0 1 14 0C19 14.6 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></i><b>${distText(dist)}</b><span>${t("distL")}</span></div>`}
     </div>
+    ${cp.type === "alcohol" ? `<div class="safe-note"><i>${ICON_NODRINK}</i><div><b>${t("noDrinkT")}</b><span>${t("noDrinkS")}</span></div></div>` : ""}
     ${cp.heading != null ? `<button class="link-btn" onclick="flipSide(${cp.id})">⇅ ${t("wrongSide")}</button>` : ""}
     <h3 class="sec" style="margin-top:12px">${t("secStill")}</h3>
     <div class="vote2"><button class="vote yes" onclick="vote(${cp.id},true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${t("stillThere")}</button><button class="vote no" onclick="vote(${cp.id},false)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>${t("gone")}</button></div>
@@ -2410,12 +2419,15 @@ function renderChips() {
   $("typeChips").innerHTML = TYPE_KEYS.map((k, i) => (TYPES[k].cat !== reportCat || TYPES[k].retired) ? "" :
     `<button class="chip ${TYPES[k].cat === "incident" ? "inc" : "cp"} ${k === "general" ? "wide" : ""} ${k === selType ? "sel" : ""}" onclick="pickType(${i})"><span class="chip-ic">${typeIcon(k)}</span>${esc(typeName(k))}</button>`).join("");
 }
+function renderTypeNote() {
+  $("typeNote").innerHTML = selType === "alcohol" ? `<div class="safe-note"><i>${ICON_NODRINK}</i><div><b>${t("noDrinkT")}</b><span>${t("noDrinkR")}</span></div></div>` : "";
+}
 function setReportCat(c) {
   reportCat = c;
   if (TYPES[selType].cat !== c) selType = TYPE_KEYS.find(k => TYPES[k].cat === c);
-  renderChips(); evalPhoto();
+  renderChips(); renderTypeNote(); evalPhoto();
 }
-function pickType(i) { selType = TYPE_KEYS[i]; renderChips(); evalPhoto(); }
+function pickType(i) { selType = TYPE_KEYS[i]; renderChips(); renderTypeNote(); evalPhoto(); }
 ["orig", "dest"].forEach(f => {
   const el = fieldEl(f);
   el.addEventListener("input", () => onSearchInput(f));

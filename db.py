@@ -105,6 +105,32 @@ MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS idx_events_created ON events (created_at)",
     # 10: event details as JSON (platform, language, source, report type/category/area…)
     "ALTER TABLE events ADD COLUMN meta TEXT",
+    # 11: user complaints about a report ("report a problem"); reviewed by the admin, never auto-hidden
+    f"""CREATE TABLE IF NOT EXISTS flags (
+        id {PK},
+        report_id BIGINT NOT NULL,
+        device_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        note TEXT,
+        report_label TEXT,
+        report_type TEXT,
+        created_at BIGINT NOT NULL,
+        resolved_at BIGINT,
+        resolution TEXT
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_flags_open ON flags (resolved_at, report_id)",
+    # 13: who submitted what (reports, votes, corrections, complaints): kept ~90 days for the
+    # Computer Crime Act s.26 and abuse handling, then deleted automatically
+    f"""CREATE TABLE IF NOT EXISTS submission_log (
+        id {PK},
+        kind TEXT NOT NULL,
+        report_id BIGINT,
+        device_id TEXT,
+        ip TEXT,
+        user_agent TEXT,
+        created_at BIGINT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_submission_log_created ON submission_log (created_at)",
 ]
 
 

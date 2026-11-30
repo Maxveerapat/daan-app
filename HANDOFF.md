@@ -90,6 +90,18 @@ were `cp`'d over. **When you run it yourself from a normal terminal, this doesn'
   (like the original "ด่าน" app); the map, routing and route counts are the paid features.
   Not built yet — no auth/payments exist. Gate should be server-enforced when added.
 
+## 0c. Legal compliance (Thailand, Nov 2026)
+- **Privacy notice** `/privacy` and **terms** `/terms` (Thai + English, `templates/legal.html`). Contact glubDD.admin@gmail.com.
+  First visit shows a notice bar (`#legalBar`); bump `LEGAL_VER` in index.html and `LEGAL_UPDATED` in app.py when either page changes materially.
+- **Report a problem** on every report → `flags` table. Nothing is hidden automatically: the admin reviews on `/stats?token=…`
+  ("Reports to review") and chooses Keep or Remove (`/api/admin/flags`, `/api/admin/reports/<id>/resolve`). This is the
+  Computer Crime Act s.15 notice-and-takedown process.
+- **Submission log** (`submission_log`: IP, user agent, device ID, action, time) for every report, vote, side fix and complaint,
+  kept 95 days for CCA s.26, then deleted by `purge_old()` (startup + hourly). Reports/votes 365 days, analytics 395 days.
+- Alcohol-checkpoint reports show a "ดื่มไม่ขับ" safety note (detail, report sheet, shared text).
+- `docs/data-processing-record.md` (PDPA s.39) and `docs/breach-plan.md` (s.37(4), 72 hours). Update the record when collecting anything new.
+- Marketing rule: never "หลบด่าน / เลี่ยงด่าน / ไม่โดนจับ"; position as road information and safety.
+
 ## 0b. Data storage (production)
 
 - `db.py`: Postgres when `DATABASE_URL` is set (psycopg 3), else local SQLite. Same SQL for both

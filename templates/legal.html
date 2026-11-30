@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ 'นโยบายความเป็นส่วนตัว · Privacy' if page == 'privacy' else 'ข้อกำหนดการใช้งาน · Terms' }} — glubDD</title>
+<link rel="icon" href="/static/favicon-32.png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem("gd-theme") || "light"; } catch (e) { document.documentElement.dataset.theme = "light"; }
+  (function () {
+    var q = new URLSearchParams(location.search).get("lang"), l = q;
+    if (!l) { try { l = localStorage.getItem("daan-lang"); } catch (e) {} }
+    document.documentElement.lang = l === "en" ? "en" : "th";
+  })();
+</script>
+<style>
+  :root { --bg: #F4F5F7; --card: #fff; --text: #16181D; --muted: #5E6470; --line: #E3E5EA; --blue: #1A67FF; --s1: #EEF0F3; }
+  :root[data-theme="dark"] { --bg: #111214; --card: #1B1D22; --text: #EDEEF1; --muted: #9AA0AB; --line: #2B2E35; --blue: #5B95FF; --s1: #24272E; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 15px/1.65 "Noto Sans Thai", system-ui, -apple-system, sans-serif; padding: 0 16px 48px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 14px 0 10px; }
+  header a.back { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--s1); color: var(--text); text-decoration: none; font-size: 20px; }
+  header .t { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tog { display: inline-flex; background: var(--s1); border-radius: 999px; padding: 3px; }
+  .tog button { border: 0; background: none; color: var(--muted); font: 600 13px/1 inherit; font-family: inherit; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
+  .tog button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 20px 18px; margin-top: 8px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 16px 0 2px; }
+  .upd { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { color: var(--text); }
+  ul { padding-left: 20px; margin: 6px 0; }
+  li { margin: 3px 0; }
+  .muted { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 640px) {
+    .scroll table, .scroll tbody, .scroll tr, .scroll td { display: block; width: 100%; }
+    .scroll tr:first-child { display: none; }
+    .scroll tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .scroll td { border: 0; padding: 2px 0; }
+    .scroll td[data-label]::before { content: attr(data-label) " · "; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+  }
+  a { color: var(--blue); }
+  .dev { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--s1); border-radius: 14px; padding: 10px 12px; margin: 8px 0; }
+  .dev code { font-size: 13px; word-break: break-all; flex: 1; min-width: 200px; }
+  .dev button { border: 0; background: var(--blue); color: #fff; font: 600 13px/1 inherit; font-family: inherit; padding: 9px 14px; border-radius: 999px; cursor: pointer; }
+  html[lang="th"] [lang="en"], html[lang="en"] [lang="th"] { display: none; }
+  .other { margin-top: 18px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="back" href="/" aria-label="Back">←</a>
+  <div class="t"><span lang="th">{{ 'นโยบายความเป็นส่วนตัว' if page == 'privacy' else 'ข้อกำหนดการใช้งาน' }}</span><span lang="en">{{ 'Privacy notice' if page == 'privacy' else 'Terms of use' }}</span></div>
+  <div class="tog"><button data-l="th">TH</button><button data-l="en">EN</button></div>
+</header>
+
+{% if page == 'privacy' %}
+<!-- ===================== PRIVACY (PDPA s.23) ===================== -->
+<div class="card" lang="th">
+  <h1>นโยบายความเป็นส่วนตัวของ glubDD</h1>
+  <p class="upd">ปรับปรุงล่าสุด {{ updated }} · เป็นไปตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA)</p>
+  <p>glubDD เป็นแผนที่ที่ผู้ใช้ช่วยกันแจ้งจุดตรวจและเหตุบนถนน เราออกแบบให้ใช้งานได้<b>โดยไม่ต้องสมัครสมาชิก</b> และเก็บข้อมูลเท่าที่จำเป็นเท่านั้น</p>
+
+  <h2>1. ผู้ควบคุมข้อมูลส่วนบุคคล</h2>
+  <p>glubDD · ติดต่อ: <a href="mailto:{{ email }}">{{ email }}</a></p>
+
+  <h2>2. ข้อมูลที่เราเก็บ และใช้ทำอะไร</h2>
+  <div class="scroll"><table>
+    <tr><th>ข้อมูล</th><th>ใช้เพื่อ</th><th>เก็บนาน</th></tr>
+    <tr><td><b>รหัสอุปกรณ์แบบสุ่ม</b> (สร้างในเบราว์เซอร์ของคุณ ไม่ผูกกับชื่อหรือเบอร์โทร)</td><td data-label="ใช้เพื่อ">กันการโหวตหรือรายงานซ้ำ กันสแปม และนับสถิติการใช้งาน</td><td data-label="เก็บนาน">ตามข้อมูลที่ผูกอยู่ด้านล่าง</td></tr>
+    <tr><td><b>รายงาน</b>: ตำแหน่งจุด ประเภท ชื่อถนน ทิศทางการเดินทาง เวลา และรหัสอุปกรณ์ผู้รายงาน</td><td data-label="ใช้เพื่อ">แสดงบนแผนที่ให้ผู้ใช้คนอื่น (แสดงต่อสาธารณะ<b>โดยไม่แสดงรหัสอุปกรณ์</b>) และรวมรายงานที่ซ้ำกัน</td><td data-label="เก็บนาน">{{ keep.report }} วันหลังยืนยันครั้งล่าสุด</td></tr>
+    <tr><td><b>ตำแหน่ง GPS ของคุณขณะรายงาน</b></td><td data-label="ใช้เพื่อ">ตรวจว่าคุณอยู่ใกล้จุดที่รายงาน (ไม่เกิน 1 กม.)</td><td data-label="เก็บนาน"><b>ไม่เก็บ</b> ใช้ตรวจแล้วทิ้ง</td></tr>
+    <tr><td><b>ตำแหน่งปัจจุบันและเข็มทิศ</b></td><td data-label="ใช้เพื่อ">แสดงจุดของคุณบนแผนที่ คำนวณระยะทางและทิศทาง</td><td data-label="เก็บนาน">ประมวลผลในเครื่องของคุณ ส่งมาที่เราเฉพาะตอนรายงานหรือค้นหาเส้นทางจากตำแหน่งของคุณ</td></tr>
+    <tr><td><b>การโหวต</b> (ยังอยู่/ไม่อยู่แล้ว) และ<b>การแก้ฝั่งถนน</b></td><td data-label="ใช้เพื่อ">อัปเดตสถานะรายงาน กันโหวตซ้ำ</td><td data-label="เก็บนาน">{{ keep.report }} วัน (ลบพร้อมรายงาน)</td></tr>
+    <tr><td><b>การแจ้งปัญหา</b>: เหตุผล ข้อความที่คุณพิมพ์ รหัสอุปกรณ์ เวลา</td><td data-label="ใช้เพื่อ">ให้ผู้ดูแลตรวจสอบและนำรายงานที่ไม่ถูกต้องออก</td><td data-label="เก็บนาน">{{ keep.report }} วันหลังตรวจสอบเสร็จ</td></tr>
+    <tr><td><b>บันทึกการส่งข้อมูล</b>: IP address, ชนิดเบราว์เซอร์, รหัสอุปกรณ์, เวลา และสิ่งที่ส่ง (รายงาน โหวต แจ้งปัญหา)</td><td data-label="ใช้เพื่อ">ปฏิบัติตาม พ.ร.บ.คอมพิวเตอร์ฯ มาตรา 26 และจัดการการใช้งานในทางที่ผิด</td><td data-label="เก็บนาน">{{ keep.log }} วัน แล้วลบอัตโนมัติ</td></tr>
+    <tr><td><b>สถิติการใช้งาน</b>: การกระทำในแอป (เช่น เปิดแอป ค้นหาเส้นทาง เปิดดูรายงาน) ชนิดอุปกรณ์ ภาษา ธีม แหล่งที่มา และพื้นที่โดยประมาณของรายงาน (~100 ม.)</td><td data-label="ใช้เพื่อ">ปรับปรุงแอป ไม่ใช้เพื่อโฆษณา</td><td data-label="เก็บนาน">{{ keep.event }} วัน</td></tr>
+    <tr><td><b>คำค้นหาและจุดเริ่มต้น/ปลายทาง</b></td><td data-label="ใช้เพื่อ">ส่งผ่านเซิร์ฟเวอร์ของเราไปยังผู้ให้บริการแผนที่เพื่อค้นหาสถานที่และเส้นทาง</td><td data-label="เก็บนาน">เราไม่บันทึกคำค้นหรือพิกัด</td></tr>
+    <tr><td><b>สถานที่ที่บันทึกไว้</b> ภาษา ธีม</td><td data-label="ใช้เพื่อ">ความสะดวกของคุณ</td><td data-label="เก็บนาน">อยู่ในเบราว์เซอร์ของคุณเท่านั้น ไม่ส่งมาที่เรา</td></tr>
+  </table></div>
+  <p class="muted">เราไม่เก็บชื่อ เบอร์โทร อีเมล บัญชีผู้ใช้ หรือรูปถ่าย และไม่เก็บข้อมูลส่วนบุคคลที่อ่อนไหวตามมาตรา 26 ฟีเจอร์ถ่ายรูปปิดอยู่ หากเปิดใช้ในอนาคตเราจะแจ้งก่อน</p>
+
+  <h2>3. ฐานทางกฎหมาย</h2>
+  <ul>
+    <li><b>ประโยชน์โดยชอบด้วยกฎหมาย</b> (PDPA มาตรา 24(5)): ให้บริการแผนที่ กันสแปมและการใช้งานในทางที่ผิด และปรับปรุงแอป</li>
+    <li><b>การปฏิบัติตามกฎหมาย</b> (PDPA มาตรา 24(6)): บันทึกการส่งข้อมูลตาม พ.ร.บ.ว่าด้วยการกระทำความผิดเกี่ยวกับคอมพิวเตอร์ฯ มาตรา 26</li>
+  </ul>
+  <p>ข้อมูลส่วนใหญ่จำเป็นต่อการใช้ฟีเจอร์นั้น ๆ หากคุณไม่ให้ตำแหน่ง คุณยังดูแผนที่และรายงานได้ แต่จะรายงานหรือดูระยะทางจากตัวคุณไม่ได้</p>
+
+  <h2>4. ผู้ที่อาจได้รับข้อมูล</h2>
+  <ul>
+    <li><b>ผู้ใช้ทั่วไป</b>: เห็นรายงาน (ตำแหน่ง ประเภท เวลา จำนวนผู้ยืนยัน) แต่ไม่เห็นว่าใครรายงาน</li>
+    <li><b>ผู้ให้บริการที่ช่วยเราให้บริการ</b>: Render (เซิร์ฟเวอร์), Neon (ฐานข้อมูล), TomTom, OpenRouteService, OSRM, Photon และ Nominatim (เส้นทางและค้นหาสถานที่ ผ่านเซิร์ฟเวอร์ของเรา)</li>
+    <li><b>บริการที่เบราว์เซอร์ของคุณโหลดโดยตรง</b> ซึ่งจะเห็น IP ของคุณ: OpenFreeMap (ภาพแผนที่), Google Fonts (ตัวอักษร), unpkg และ jsDelivr (ไลบรารีแผนที่) และ Google Maps / Apple Maps เมื่อคุณกดเปิดนำทาง</li>
+    <li><b>หน่วยงานรัฐ</b>: เฉพาะเมื่อกฎหมายกำหนดหรือมีคำสั่งที่ชอบด้วยกฎหมาย</li>
+  </ul>
+  <p>เราไม่ขายข้อมูล และไม่แชร์ข้อมูลให้ผู้ลงโฆษณา</p>
+
+  <h2>5. การส่งข้อมูลไปต่างประเทศ</h2>
+  <p>เซิร์ฟเวอร์และฐานข้อมูลของเราตั้งอยู่นอกประเทศไทย และผู้ให้บริการบางรายอยู่ในต่างประเทศ เราใช้ผู้ให้บริการที่มีมาตรการคุ้มครองข้อมูลตามสัญญา และส่งข้อมูลเท่าที่จำเป็นต่อการให้บริการ</p>
+
+  <h2>6. ความปลอดภัย</h2>
+  <p>ข้อมูลส่งผ่าน HTTPS เข้ารหัส ฐานข้อมูลเข้าถึงได้เฉพาะผู้ดูแล และข้อมูลที่หมดระยะเวลาเก็บจะถูกลบอัตโนมัติ หากเกิดเหตุละเมิดข้อมูลที่มีความเสี่ยง เราจะแจ้งสำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคลภายใน 72 ชั่วโมง และแจ้งผู้ใช้หากมีความเสี่ยงสูง</p>
+
+  <h2>7. สิทธิของคุณ</h2>
+  <p>คุณมีสิทธิขอเข้าถึงและขอสำเนาข้อมูล ขอรับหรือโอนข้อมูล คัดค้านการประมวลผล ขอให้ลบ ขอให้ระงับการใช้ และขอให้แก้ไขข้อมูลให้ถูกต้อง รวมถึงร้องเรียนต่อ<b>สำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล</b> (pdpc.or.th)</p>
+  <p>ส่งคำขอทางอีเมล <a href="mailto:{{ email }}">{{ email }}</a> พร้อมรหัสอุปกรณ์ด้านล่าง เพื่อให้เราหาข้อมูลของคุณได้ (เราไม่รู้ชื่อคุณ) เราจะตอบภายใน 30 วัน</p>
+  <div class="dev"><code class="devid">—</code><button class="copy">คัดลอก</button></div>
+  <p class="muted">ลบข้อมูลในเครื่องได้เองโดยล้างข้อมูลเว็บไซต์ในเบราว์เซอร์ ซึ่งจะได้รหัสอุปกรณ์ใหม่</p>
+
+  <h2>8. ข้อมูลที่เก็บในเบราว์เซอร์</h2>
+  <p>เราใช้พื้นที่เก็บข้อมูลของเบราว์เซอร์ (localStorage) เก็บรหัสอุปกรณ์ ภาษา ธีม และสถานที่ที่บันทึกไว้ เราไม่ใช้คุกกี้โฆษณาหรือคุกกี้ติดตามจากบุคคลที่สาม</p>
+
+  <h2>9. การเปลี่ยนแปลงนโยบาย</h2>
+  <p>หากมีการเปลี่ยนแปลงสำคัญ เราจะแจ้งในแอปก่อนมีผล วันที่ปรับปรุงล่าสุดอยู่ด้านบนของหน้านี้</p>
+  <p class="other"><a href="/terms">ข้อกำหนดการใช้งาน →</a></p>
+</div>
+
+<div class="card" lang="en">
+  <h1>glubDD privacy notice</h1>
+  <p class="upd">Last updated {{ updated }} · Under Thailand's Personal Data Protection Act B.E. 2562 (PDPA)</p>
+  <p>glubDD is a map where people share police checkpoints and road incidents. It works <b>without an account</b>, and we collect only what the app needs.</p>
+
+  <h2>1. Who is responsible</h2>
+  <p>glubDD · Contact: <a href="mailto:{{ email }}">{{ email }}</a></p>
+
+  <h2>2. What we collect and why</h2>
+  <div class="scroll"><table>
+    <tr><th>Data</th><th>Used for</th><th>Kept for</th></tr>
+    <tr><td><b>Random device ID</b> (created in your browser; not linked to your name or phone)</td><td data-label="Used for">Preventing duplicate votes and reports, stopping spam, counting usage</td><td data-label="Kept for">As long as the data it is attached to (below)</td></tr>
+    <tr><td><b>Reports</b>: location, type, road name, direction of travel, time, and the reporting device ID</td><td data-label="Used for">Showing them on the map for other users (public, <b>without the device ID</b>), and merging duplicates</td><td data-label="Kept for">{{ keep.report }} days after the last confirmation</td></tr>
+    <tr><td><b>Your GPS position when you report</b></td><td data-label="Used for">Checking you are near the spot (within 1 km)</td><td data-label="Kept for"><b>Not stored</b>; checked, then discarded</td></tr>
+    <tr><td><b>Your current location and compass</b></td><td data-label="Used for">Showing your position, distances and direction</td><td data-label="Kept for">Processed on your device; sent to us only when you report or search a route from your location</td></tr>
+    <tr><td><b>Votes</b> (still there / gone) and <b>road-side corrections</b></td><td data-label="Used for">Keeping report status current; preventing double votes</td><td data-label="Kept for">{{ keep.report }} days (deleted with the report)</td></tr>
+    <tr><td><b>Problem reports</b>: reason, any text you write, device ID, time</td><td data-label="Used for">Letting the admin review and remove wrong reports</td><td data-label="Kept for">{{ keep.report }} days after review</td></tr>
+    <tr><td><b>Submission log</b>: IP address, browser type, device ID, time and action (report, vote, problem report)</td><td data-label="Used for">Thailand's Computer Crime Act s.26, and handling abuse</td><td data-label="Kept for">{{ keep.log }} days, then deleted automatically</td></tr>
+    <tr><td><b>Usage statistics</b>: actions in the app (opening it, route searches, opening a report), device type, language, theme, where you came from, and the approximate area of reports (~100 m)</td><td data-label="Used for">Improving the app; never used for advertising</td><td data-label="Kept for">{{ keep.event }} days</td></tr>
+    <tr><td><b>Search text and route start/end points</b></td><td data-label="Used for">Passed through our server to map providers to find places and routes</td><td data-label="Kept for">We do not store searches or coordinates</td></tr>
+    <tr><td><b>Saved places</b>, language, theme</td><td data-label="Used for">Your convenience</td><td data-label="Kept for">Only in your browser; never sent to us</td></tr>
+  </table></div>
+  <p class="muted">We do not collect names, phone numbers, email addresses, accounts or photos, and no sensitive data under PDPA s.26. The photo feature is off; if it is ever turned on we will tell you first.</p>
+
+  <h2>3. Legal basis</h2>
+  <ul>
+    <li><b>Legitimate interests</b> (PDPA s.24(5)): running the map, preventing spam and abuse, improving the app</li>
+    <li><b>Legal obligation</b> (PDPA s.24(6)): the submission log required by the Computer Crime Act s.26</li>
+  </ul>
+  <p>Most data is needed for the feature that uses it. Without location you can still view the map and reports, but you can't report or see distances from you.</p>
+
+  <h2>4. Who may receive data</h2>
+  <ul>
+    <li><b>Other users</b> see reports (location, type, time, number of confirmations), but not who reported them</li>
+    <li><b>Service providers that run the app for us</b>: Render (servers), Neon (database), and TomTom, OpenRouteService, OSRM, Photon and Nominatim (routes and place search, through our server)</li>
+    <li><b>Services your browser loads directly</b>, which see your IP address: OpenFreeMap (map images), Google Fonts (fonts), unpkg and jsDelivr (map libraries), and Google Maps / Apple Maps when you open navigation</li>
+    <li><b>Authorities</b>, only when the law requires it or under a lawful order</li>
+  </ul>
+  <p>We do not sell data or share it with advertisers.</p>
+
+  <h2>5. Transfers outside Thailand</h2>
+  <p>Our servers and database are outside Thailand, and some providers are abroad. We use providers with contractual data-protection safeguards and send only what the service needs.</p>
+
+  <h2>6. Security</h2>
+  <p>Data travels over encrypted HTTPS, only the admin can access the database, and data past its retention period is deleted automatically. If a risky data breach happens, we will notify Thailand's Personal Data Protection Committee office within 72 hours, and tell users when the risk is high.</p>
+
+  <h2>7. Your rights</h2>
+  <p>You can ask to access or get a copy of your data, receive or transfer it, object to processing, have it deleted, restrict its use, or correct it. You can also complain to Thailand's <b>Office of the Personal Data Protection Committee</b> (pdpc.or.th).</p>
+  <p>Email <a href="mailto:{{ email }}">{{ email }}</a> with the device ID below so we can find your data (we don't know your name). We reply within 30 days.</p>
+  <div class="dev"><code class="devid">—</code><button class="copy">Copy</button></div>
+  <p class="muted">You can delete what is stored on your device by clearing this site's data in your browser; you then get a new device ID.</p>
+
+  <h2>8. Browser storage</h2>
+  <p>We use your browser's storage (localStorage) for the device ID, language, theme and saved places. We use no advertising or third-party tracking cookies.</p>
+
+  <h2>9. Changes</h2>
+  <p>We will announce important changes in the app before they apply. The date at the top shows the last update.</p>
+  <p class="other"><a href="/terms">Terms of use →</a></p>
+</div>
+
+{% else %}
+<!-- ===================== TERMS ===================== -->
+<div class="card" lang="th">
+  <h1>ข้อกำหนดการใช้งาน glubDD</h1>
+  <p class="upd">ปรับปรุงล่าสุด {{ updated }}</p>
+
+  <h2>1. บริการ</h2>
+  <p>glubDD เป็นแผนที่ที่ผู้ใช้ช่วยกันแจ้งจุดตรวจและเหตุบนถนน เพื่อช่วยวางแผนการเดินทาง การใช้งานแอปถือว่าคุณยอมรับข้อกำหนดนี้และ<a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>
+
+  <h2>2. ข้อมูลมาจากผู้ใช้ ไม่ใช่ข้อมูลทางการ</h2>
+  <p>รายงานทั้งหมดมาจากผู้ใช้ ไม่ใช่ข้อมูลจากตำรวจหรือหน่วยงานรัฐ และอาจไม่ถูกต้อง ไม่ครบ หรือไม่เป็นปัจจุบัน โปรดใช้วิจารณญาณ</p>
+
+  <h2>3. ความปลอดภัยมาก่อน</h2>
+  <ul>
+    <li>ห้ามใช้แอปขณะขับรถ ให้ผู้โดยสารใช้ หรือจอดรถในที่ปลอดภัยก่อน</li>
+    <li>ปฏิบัติตามกฎจราจรและคำสั่งของเจ้าหน้าที่เสมอ และให้ความร่วมมือที่จุดตรวจ</li>
+    <li>ดื่มไม่ขับ</li>
+    <li>glubDD มีไว้เพื่อวางแผนการเดินทางและความปลอดภัยบนถนน <b>ไม่ใช่เพื่อหลบเลี่ยงการตรวจหรือการจับกุม</b></li>
+  </ul>
+
+  <h2>4. สิ่งที่ห้ามทำ</h2>
+  <ul>
+    <li>รายงานข้อมูลเท็จ แกล้ง หรือรายงานจุดที่คุณไม่ได้เห็นจริง</li>
+    <li>ใช้ข้อความหยาบคาย หมิ่นประมาท หรือเปิดเผยข้อมูลส่วนบุคคลของผู้อื่น</li>
+    <li>ใช้บริการเพื่อกระทำความผิด หรือช่วยให้ผู้กระทำความผิดหลบหนี</li>
+    <li>สแปม ใช้บอทหรือระบบอัตโนมัติ ดึงข้อมูลจำนวนมาก หรือรบกวนการทำงานของบริการ</li>
+  </ul>
+  <p>การรายงานข้อมูลเท็จอาจเป็นความผิดตาม พ.ร.บ.ว่าด้วยการกระทำความผิดเกี่ยวกับคอมพิวเตอร์ฯ มาตรา 14</p>
+
+  <h2>5. รายงานของคุณ</h2>
+  <p>เมื่อส่งรายงาน คุณยืนยันว่าเป็นข้อมูลที่คุณเห็นจริงตามความรู้ของคุณ และอนุญาตให้ glubDD แสดงและเผยแพร่รายงานนั้นในบริการได้</p>
+
+  <h2>6. สิทธิของเรา</h2>
+  <p>เราอาจตรวจสอบ ซ่อน หรือลบรายงาน และจำกัดการใช้งานของอุปกรณ์ที่ฝ่าฝืนข้อกำหนดได้ และจะให้ความร่วมมือกับหน่วยงานรัฐตามที่กฎหมายกำหนด หากพบรายงานที่ไม่ถูกต้อง กด “แจ้งปัญหา” ในหน้ารายงาน</p>
+
+  <h2>7. ไม่มีการรับประกัน</h2>
+  <p>บริการให้ใช้ “ตามสภาพ” โดยไม่รับประกันความถูกต้อง ความต่อเนื่อง หรือความเหมาะสมกับวัตถุประสงค์ใด ภายในขอบเขตที่กฎหมายอนุญาต glubDD ไม่รับผิดต่อความเสียหายที่เกิดจากการใช้หรือเชื่อข้อมูลในบริการ</p>
+
+  <h2>8. บริการภายนอก</h2>
+  <p>ปุ่มนำทางจะเปิด Google Maps หรือ Apple Maps ซึ่งอยู่ภายใต้ข้อกำหนดของผู้ให้บริการนั้น</p>
+
+  <h2>9. การเปลี่ยนแปลงและกฎหมายที่ใช้บังคับ</h2>
+  <p>เราอาจปรับปรุงข้อกำหนดนี้ และจะแจ้งการเปลี่ยนแปลงสำคัญในแอป ข้อกำหนดนี้อยู่ภายใต้กฎหมายไทย</p>
+
+  <h2>10. ติดต่อ</h2>
+  <p><a href="mailto:{{ email }}">{{ email }}</a></p>
+  <p class="other"><a href="/privacy">นโยบายความเป็นส่วนตัว →</a></p>
+</div>
+
+<div class="card" lang="en">
+  <h1>glubDD terms of use</h1>
+  <p class="upd">Last updated {{ updated }}</p>
+
+  <h2>1. The service</h2>
+  <p>glubDD is a map where users share police checkpoints and road incidents to help plan trips. By using the app you accept these terms and the <a href="/privacy">privacy notice</a>.</p>
+
+  <h2>2. User reports, not official information</h2>
+  <p>All reports come from users, not from the police or any authority, and may be wrong, incomplete or out of date. Use your own judgement.</p>
+
+  <h2>3. Safety first</h2>
+  <ul>
+    <li>Don't use the app while driving; let a passenger use it, or stop somewhere safe first</li>
+    <li>Always follow traffic law and officers' instructions, and cooperate at checkpoints</li>
+    <li>Don't drink and drive</li>
+    <li>glubDD is for trip planning and road safety, <b>not for evading checks or arrest</b></li>
+  </ul>
+
+  <h2>4. Not allowed</h2>
+  <ul>
+    <li>False or prank reports, or reporting things you did not actually see</li>
+    <li>Abusive or defamatory content, or other people's personal data</li>
+    <li>Using the service to commit an offence or to help an offender escape</li>
+    <li>Spam, bots or automation, bulk data scraping, or disrupting the service</li>
+  </ul>
+  <p>Posting false information can be an offence under Thailand's Computer Crime Act s.14.</p>
+
+  <h2>5. Your reports</h2>
+  <p>By sending a report you confirm that, to your knowledge, it is something you actually saw, and you allow glubDD to display and publish it in the service.</p>
+
+  <h2>6. Our rights</h2>
+  <p>We may review, hide or remove reports and restrict devices that break these terms, and we cooperate with authorities as the law requires. To flag a wrong report, tap “Report a problem” on it.</p>
+
+  <h2>7. No warranty</h2>
+  <p>The service is provided “as is”, with no guarantee of accuracy, availability or fitness for any purpose. To the extent the law allows, glubDD is not liable for loss from using or relying on information in the service.</p>
+
+  <h2>8. Other services</h2>
+  <p>Navigation buttons open Google Maps or Apple Maps, which have their own terms.</p>
+
+  <h2>9. Changes and governing law</h2>
+  <p>We may update these terms and will announce important changes in the app. Thai law governs these terms.</p>
+
+  <h2>10. Contact</h2>
+  <p><a href="mailto:{{ email }}">{{ email }}</a></p>
+  <p class="other"><a href="/privacy">Privacy notice →</a></p>
+</div>
+{% endif %}
+</div>
+<script>
+  function setL(l) {
+    document.documentElement.lang = l;
+    document.querySelectorAll(".tog button").forEach(function (b) { b.classList.toggle("on", b.dataset.l === l); });
+    try { localStorage.setItem("daan-lang", l); } catch (e) {}
+  }
+  document.querySelectorAll(".tog button").forEach(function (b) { b.onclick = function () { setL(b.dataset.l); }; });
+  setL(document.documentElement.lang);
+  var id = "—"; try { id = localStorage.getItem("gd-device") || "—"; } catch (e) {}
+  document.querySelectorAll(".devid").forEach(function (c) { c.textContent = id; });
+  document.querySelectorAll(".copy").forEach(function (b) {
+    b.onclick = function () { try { navigator.clipboard.writeText(id); b.textContent = "✓"; } catch (e) {} };
+  });
+</script>
+</body>
+</html>

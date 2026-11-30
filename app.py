@@ -111,6 +111,7 @@ def haversine_m(lat1, lng1, lat2, lng2):
 
 def init_db():
     db = dbmod.migrate()
+    purge_old(db, force=True)
     db.execute("DELETE FROM checkpoints WHERE source = 'official'")  # legacy rows from older DBs
     for old, code in LEGACY_TYPES.items():
         db.execute("UPDATE checkpoints SET type = ? WHERE type = ?", (code, old))
@@ -431,6 +432,21 @@ def _stats_args():
     return days, gran if gran in ("day", "week", "month") else "day"
 
 
+LEGAL_UPDATED = "2026-11-30"
+CONTACT_EMAIL = "glubDD.admin@gmail.com"
+
+
+@app.route("/privacy")
+def privacy_page():
+    return render_template("legal.html", page="privacy", updated=LEGAL_UPDATED, email=CONTACT_EMAIL,
+                           keep=dict(log=LOG_KEEP_DAYS, report=REPORT_KEEP_DAYS, event=EVENT_KEEP_DAYS))
+
+
+@app.route("/terms")
+def terms_page():
+    return render_template("legal.html", page="terms", updated=LEGAL_UPDATED, email=CONTACT_EMAIL, keep={})
+
+
 @app.route("/manifest.webmanifest")
 def manifest():
     return app.response_class(json.dumps({
@@ -480,6 +496,45 @@ def _device_id():
 
 def _client_id():
     return _device_id() or (request.headers.get("X-Forwarded-For") or request.remote_addr or "?").split(",")[0].strip()
+
+
+def _client_ip():
+    return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()[:64]
+
+
+# ---------- retention ----------
+# Computer Crime Act s.26: keep submission records at least 90 days -> we keep 95, then delete.
+# Personal data is kept no longer than needed (PDPA s.37(3)); these periods are stated in /privacy.
+LOG_KEEP_DAYS = 95
+REPORT_KEEP_DAYS = 365       # reports and their votes
+EVENT_KEEP_DAYS = 395        # analytics events (~13 months)
+FLAG_KEEP_DAYS = 365         # resolved complaints
+_last_purge = [0.0]
+
+
+def purge_old(db, force=False):
+    """Delete data past its retention period. Runs at most hourly (and at startup)."""
+    if not force and time.time() - _last_purge[0] < 3600:
+        return
+    _last_purge[0] = time.time()
+    now = int(time.time())
+    day = 86400
+    db.execute("DELETE FROM submission_log WHERE created_at < ?", (now - LOG_KEEP_DAYS * day,))
+    old = now - REPORT_KEEP_DAYS * day
+    db.execute("DELETE FROM votes WHERE report_id IN (SELECT id FROM checkpoints WHERE last_confirmed_at < ? AND source != 'demo')", (old,))
+    db.execute("DELETE FROM checkpoints WHERE last_confirmed_at < ? AND source != 'demo'", (old,))
+    db.execute("DELETE FROM events WHERE created_at < ?", (now - EVENT_KEEP_DAYS * day,))
+    db.execute("DELETE FROM flags WHERE resolved_at IS NOT NULL AND resolved_at < ?", (now - FLAG_KEEP_DAYS * day,))
+
+
+def log_submission(db, kind, report_id=None):
+    """Record who submitted what (device id, IP, browser, time) for abuse handling and s.26."""
+    try:
+        db.execute("INSERT INTO submission_log (kind, report_id, device_id, ip, user_agent, created_at) VALUES (?,?,?,?,?,?)",
+                   (kind, report_id, _device_id(), _client_ip(), (request.headers.get("User-Agent") or "")[:200], int(time.time())))
+        purge_old(db)
+    except Exception as e:  # noqa: BLE001 — never block a report because of logging
+        app.logger.warning("submission log failed: %s", e)
 
 
 def _rate_limited():
@@ -548,6 +603,7 @@ def add_checkpoint():
             )
             db.execute("INSERT INTO votes (report_id, device_id, still_there, created_at) VALUES (?,?,?,?)", (row["id"], device, True, now))
         log_event(db, "report", meta={"type": typ, "cat": cat, "merged": True, "lat": round(lat, 3), "lng": round(lng, 3)})
+        log_submission(db, "report_merged", row["id"])
         db.commit()
         return jsonify({"ok": True, "merged": True, "id": row["id"]})
 
@@ -556,6 +612,7 @@ def add_checkpoint():
         (lat, lng, label, typ, now, now, _device_id(), heading),
     )
     log_event(db, "report", meta={"type": typ, "cat": cat, "merged": False, "lat": round(lat, 3), "lng": round(lng, 3)})
+    log_submission(db, "report", new_id)
     db.commit()
     return jsonify({"ok": True, "merged": False, "id": new_id})
 
@@ -585,6 +642,7 @@ def flip_side(cid):
         return jsonify({"ok": False, "error": "no_direction"}), 400
     h = (row["heading"] + 180) % 360
     db.execute("UPDATE checkpoints SET heading = ? WHERE id = ?", (h, cid))
+    log_submission(db, "flip", cid)
     now = int(time.time())
     others = db.execute(
         "SELECT * FROM checkpoints WHERE id != ? AND cleared_at IS NULL AND source != 'demo' AND last_confirmed_at > ?",
@@ -631,6 +689,82 @@ def vote(cid):
         if db.scalar("SELECT dismisses FROM checkpoints WHERE id=?", (cid,)) >= DISMISS_THRESHOLD:
             db.execute("UPDATE checkpoints SET cleared_at=? WHERE id=?", (now, cid))
     log_event(db, "vote", meta={"still": still})
+    log_submission(db, "vote_yes" if still else "vote_no", cid)
+    db.commit()
+    return jsonify({"ok": True})
+
+
+# ---------- "report a problem" (complaints) ----------
+# A complaint never hides a report by itself: the admin reviews it on /stats and keeps or removes it.
+# This is the notice-and-takedown process the Computer Crime Act s.15 relies on.
+FLAG_REASONS = {"fake", "wrong_place", "offensive", "other"}
+
+
+@app.route("/api/checkpoints/<int:cid>/flag", methods=["POST"])
+def flag_report(cid):
+    d = request.get_json(silent=True) or {}
+    reason = str(d.get("reason", ""))
+    if reason not in FLAG_REASONS:
+        return jsonify({"ok": False, "error": "bad_reason"}), 400
+    note = (str(d.get("note") or "").strip()[:300]) or None
+    db = get_db()
+    row = db.execute("SELECT id, label, type FROM checkpoints WHERE id = ?", (cid,)).fetchone()
+    if row is None:
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    device = _device_id() or _client_id()
+    if db.scalar("SELECT COUNT(*) FROM flags WHERE report_id = ? AND device_id = ? AND resolved_at IS NULL", (cid, device)):
+        return jsonify({"ok": True, "already": True})
+    if db.scalar("SELECT COUNT(*) FROM flags WHERE device_id = ? AND created_at > ?", (device, int(time.time()) - 3600)) >= 10:
+        return jsonify({"ok": False, "error": "rate_limited"}), 429
+    db.execute("INSERT INTO flags (report_id, device_id, reason, note, report_label, report_type, created_at) VALUES (?,?,?,?,?,?,?)",
+               (cid, device, reason, note, row["label"], row["type"], int(time.time())))
+    log_submission(db, "flag", cid)
+    db.commit()
+    return jsonify({"ok": True})
+
+
+def _admin_allowed():
+    return bool(STATS_TOKEN) and (request.args.get("token") or request.headers.get("X-Admin-Token")) == STATS_TOKEN
+
+
+@app.route("/api/admin/flags")
+def admin_flags():
+    """Open complaints grouped by report, newest first (for the review list on /stats)."""
+    if not _admin_allowed():
+        return jsonify({"error": "forbidden"}), 403
+    db = get_db()
+    now = int(time.time())
+    rows = db.execute("SELECT * FROM flags WHERE resolved_at IS NULL ORDER BY created_at DESC").fetchall()
+    out = {}
+    for f in rows:
+        g = out.setdefault(f["report_id"], {"report_id": f["report_id"], "label": f["report_label"], "type": f["report_type"],
+                                            "count": 0, "reasons": {}, "notes": [], "first": f["created_at"], "last": f["created_at"]})
+        g["count"] += 1
+        g["reasons"][f["reason"]] = g["reasons"].get(f["reason"], 0) + 1
+        if f["note"]:
+            g["notes"].append(f["note"])
+        g["first"] = min(g["first"], f["created_at"])
+    for rid, g in out.items():
+        r = db.execute("SELECT * FROM checkpoints WHERE id = ?", (rid,)).fetchone()
+        g["report"] = row_to_dict(r, now) if r else None
+    return jsonify({"flags": list(out.values())})
+
+
+@app.route("/api/admin/reports/<int:cid>/resolve", methods=["POST"])
+def admin_resolve(cid):
+    """action=keep: close the complaints, report stays. action=remove: delete the report."""
+    if not _admin_allowed():
+        return jsonify({"error": "forbidden"}), 403
+    action = str((request.get_json(silent=True) or {}).get("action", ""))
+    if action not in ("keep", "remove"):
+        return jsonify({"ok": False, "error": "bad_action"}), 400
+    db = get_db()
+    now = int(time.time())
+    db.execute("UPDATE flags SET resolved_at = ?, resolution = ? WHERE report_id = ? AND resolved_at IS NULL",
+               (now, "kept" if action == "keep" else "removed", cid))
+    if action == "remove":
+        db.execute("DELETE FROM votes WHERE report_id = ?", (cid,))
+        db.execute("DELETE FROM checkpoints WHERE id = ?", (cid,))
     db.commit()
     return jsonify({"ok": True})
 

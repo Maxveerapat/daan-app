@@ -605,6 +605,30 @@
   #ibGo { border: none; background: var(--blue); color: #fff; font-weight: 700; font-size: 13.5px; height: 34px; padding: 0 14px; border-radius: 999px; white-space: nowrap; }
   #ibX { border: none; background: none; color: var(--muted); width: 28px; height: 28px; font-size: 14px; }
   @keyframes ibIn { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #legalBar { position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 64px); z-index: 1260; display: none;
+    gap: 10px; padding: 12px 12px 12px 14px; border-radius: 18px; background: rgba(30,32,40,.96); align-items: center;
+    border: 1px solid var(--line-2); box-shadow: 0 8px 26px rgba(0,0,0,.45); max-width: 460px; }
+  :root[data-theme="light"] #legalBar { background: rgba(255,255,255,.98); }
+  #legalBar.on { display: flex; animation: ibIn .3s cubic-bezier(.32,.72,0,1); }
+  #legalBar .lb-txt { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  #legalBar .lb-txt b { display: block; font-size: 14px; color: var(--text); margin-bottom: 1px; }
+  #legalBar a { white-space: nowrap; }
+  #legalBar a, .legal-links a, .sheet-legal a { color: var(--blue); text-decoration: none; font-weight: 600; }
+  #lbOk { border: none; background: var(--blue); color: #fff; font-weight: 700; font-size: 13.5px; height: 34px; padding: 0 14px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+  .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 14px 8px 6px; font-size: 12.5px; color: var(--muted); }
+  .sheet-legal { text-align: center; font-size: 11.5px; color: var(--muted); padding: 0 12px 2px; }
+  /* "Report a problem" dialog */
+  #flagDlg { position: fixed; inset: 0; z-index: 3000; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+  #flagDlg.on { display: flex; }
+  #flagDlg .fd { width: 100%; max-width: 480px; background: var(--sheet); border-radius: 28px 28px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
+  #flagDlg h2 { font-size: 20px; font-weight: 700; margin: 0 0 2px; }
+  #flagDlg .fd-sub { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .fd-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; margin-bottom: 6px; border-radius: 14px; border: 1.5px solid transparent; background: var(--s1); color: var(--text); font-size: 15px; text-align: left; font-family: inherit; }
+  .fd-opt.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, var(--s1)); }
+  .fd-opt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; }
+  .fd-opt.on i { border: 5px solid var(--blue); }
+  #fdNote { width: 100%; min-height: 64px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--s1); color: var(--text); font: 14px/1.4 inherit; font-family: inherit; resize: none; }
+  #flagDlg .sheet-actions { padding: 0; }
   #toast { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 124px); z-index: 1400; display: none; width: max-content; max-width: calc(100% - 32px); text-align: center; color: #fff; font-size: 14.5px; font-weight: 500; padding: 13px 20px; border-radius: 999px; background: rgba(40,44,58,.92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--line-2); box-shadow: 0 8px 26px rgba(0,0,0,.4); }
 
   /* ===== Wide screens: unfolded foldables, tablets, desktop ===== */
@@ -738,6 +762,7 @@
           </div>
         </section>
       </div>
+      <div class="sheet-legal" id="sheetLegal"></div>
       <div class="sheet-actions">
         <button class="cancel" id="backBtn" onclick="stepBack()"></button>
         <button class="submit" id="nextBtn" onclick="stepNext()"></button>
@@ -758,7 +783,14 @@
   </div>
   <div id="installBar" role="status"><img src="/static/icon-180.png?v=2" alt=""><div class="ib-txt"><b data-i18n="installT"></b><span id="ibHow"></span></div>
     <button id="ibGo" data-i18n="installGo"></button><button id="ibX" aria-label="Close">✕</button></div>
+  <div id="legalBar" role="dialog" aria-live="polite"><div class="lb-txt"><b data-i18n="lbT"></b><span id="lbBody"></span></div><button id="lbOk" data-i18n="lbOk"></button></div>
 </main>
+<div id="flagDlg" onclick="if(event.target===this)closeFlag()"><div class="fd">
+  <h2 data-i18n="flagT"></h2><div class="fd-sub" data-i18n="flagSub"></div>
+  <div id="fdOpts"></div>
+  <textarea id="fdNote" maxlength="300"></textarea>
+  <div class="sheet-actions"><button class="cancel" onclick="closeFlag()" data-i18n="cancel"></button><button class="submit" id="fdSend" onclick="sendFlag()" data-i18n="flagSend"></button></div>
+</div></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -792,6 +824,12 @@ const I18N = {
     yourPlaces: "สถานที่ของคุณ", placeNameL: "ตั้งชื่อสถานที่", placeLocal: "บันทึกไว้ในเครื่องนี้เท่านั้น เลื่อนแผนที่ให้หมุดตรงสถานที่",
     placeSaved: n => `บันทึก “${n}” แล้ว`,
     tabNear: "แถวนี้", tabReport: "รายงาน", nearTitle: n => `${n} รายงานแถวนี้`, live: "สด",
+    privacy: "นโยบายความเป็นส่วนตัว", terms: "ข้อกำหนดการใช้งาน", contact: "ติดต่อเรา",
+    lbT: "ข้อมูลของคุณกับ glubDD", lbBody: (a, b) => `ใช้ตำแหน่งเพื่อแสดงแผนที่และรับรายงาน ไม่ต้องสมัครสมาชิก · ${a} · ${b}`, lbOk: "รับทราบ",
+    sheetLegal: (a, b) => `การส่งรายงานถือว่ายอมรับ${a} · ${b}`,
+    flagBtn: "แจ้งปัญหา", flagT: "แจ้งปัญหารายงานนี้", flagSub: "ผู้ดูแลจะตรวจสอบก่อนตัดสินใจ รายงานจะยังแสดงอยู่ระหว่างนี้",
+    fr_fake: "ข้อมูลเท็จ / ไม่มีอยู่จริง", fr_wrong_place: "ตำแหน่งหรือประเภทไม่ถูกต้อง", fr_offensive: "ไม่เหมาะสม / หยาบคาย", fr_other: "อื่น ๆ",
+    flagNote: "รายละเอียดเพิ่มเติม (ไม่บังคับ)", flagSend: "ส่ง", flagThanks: "ขอบคุณ ผู้ดูแลจะตรวจสอบ", flagAlready: "คุณแจ้งรายงานนี้ไปแล้ว",
     noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง จุดตรวจช่วยลดอุบัติเหตุจากเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน จุดตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
     lastL: "ยืนยันล่าสุด", reportsL: "รายงานรวม", timesN: n => `${n} ครั้ง`, distL: "ห่างจากคุณ",
     openG: "เปิด Google Maps", openA: "เปิด Apple Maps", routeTitle: "เส้นทาง",
@@ -848,6 +886,12 @@ const I18N = {
     yourPlaces: "Your places", placeNameL: "Enter a custom name", placeLocal: "Saved on this device only. Move the map to put the pin on the place.",
     placeSaved: n => `Saved “${n}”`,
     tabNear: "Nearby", tabReport: "Report", nearTitle: n => `${n} report${n === 1 ? "" : "s"} nearby`, live: "Live",
+    privacy: "Privacy", terms: "Terms", contact: "Contact",
+    lbT: "Your data and glubDD", lbBody: (a, b) => `We use your location for the map and reports. No account needed. · ${a} · ${b}`, lbOk: "Got it",
+    sheetLegal: (a, b) => `By sending a report you accept our ${a} · ${b}`,
+    flagBtn: "Report a problem", flagT: "Report a problem", flagSub: "An admin reviews it before deciding. The report stays visible meanwhile.",
+    fr_fake: "False / not really there", fr_wrong_place: "Wrong place or type", fr_offensive: "Offensive or inappropriate", fr_other: "Other",
+    flagNote: "More details (optional)", flagSend: "Send", flagThanks: "Thanks, an admin will review it", flagAlready: "You've already reported this",
     noDrinkT: "Don't drink and drive", noDrinkR: "Thanks for reporting. Checkpoints help prevent drink-driving crashes.", noDrinkS: "If you've been drinking, let someone else drive or take a ride home. Checkpoints keep everyone safe.", secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
     lastL: "Last seen", reportsL: "Reports merged", timesN: n => `${n}`, distL: "Away",
     openG: "Open Google Maps", openA: "Open Apple Maps", routeTitle: "Route",
@@ -959,6 +1003,8 @@ function applyLang() {
   renderChips();
   renderCatBars();
   renderPlaces();
+  renderLegalText();
+  if ($("flagDlg").classList.contains("on")) renderFlagOpts();
   if ($("sheet").classList.contains("open")) { renderSteps(); renderDir(); }
   baseMaps.forEach(setMapLabels);
 }
@@ -1254,6 +1300,42 @@ function linkRow(cp, cls) {
     <a href="${gmapsUrl(cp)}" target="_blank" rel="noopener">${ICON_GO}${t("openG")}</a>
     <a href="${amapsUrl(cp)}" target="_blank" rel="noopener">${t("openA")}</a></div>`;
 }
+/* ---------- legal: privacy notice / terms links, "report a problem" ---------- */
+const LEGAL_VER = "2026-11-30";   // bump when the privacy notice or terms change materially -> notice shows again
+const ICON_FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
+const legalUrl = p => `/${p}?lang=${lang}`;
+function legalLinksHtml() {
+  return `<div class="legal-links"><a href="${legalUrl("privacy")}">${t("privacy")}</a><a href="${legalUrl("terms")}">${t("terms")}</a><a href="mailto:glubDD.admin@gmail.com">${t("contact")}</a></div>`;
+}
+function renderLegalText() {
+  $("lbBody").innerHTML = t("lbBody", `<a href="${legalUrl("privacy")}">${t("privacy")}</a>`, `<a href="${legalUrl("terms")}">${t("terms")}</a>`);
+  $("sheetLegal").innerHTML = t("sheetLegal", `<a href="${legalUrl("terms")}">${t("terms")}</a>`, `<a href="${legalUrl("privacy")}">${t("privacy")}</a>`);
+}
+function legalAcked() { try { return localStorage.getItem("gd-legal") === LEGAL_VER; } catch (e) { return true; } }
+function showLegal() { renderLegalText(); $("legalBar").classList.add("on"); }
+$("lbOk").onclick = () => { try { localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {} $("legalBar").classList.remove("on"); };
+
+const FLAG_REASONS = ["fake", "wrong_place", "offensive", "other"];
+let flagId = null, flagReason = null;
+function openFlag(id) {
+  flagId = id; flagReason = null; $("fdNote").value = "";
+  renderFlagOpts(); $("flagDlg").classList.add("on");
+}
+function renderFlagOpts() {
+  $("fdOpts").innerHTML = FLAG_REASONS.map(r => `<button class="fd-opt ${flagReason === r ? "on" : ""}" onclick="flagReason='${r}';renderFlagOpts()"><i></i>${t("fr_" + r)}</button>`).join("");
+  $("fdNote").placeholder = t("flagNote");
+  $("fdSend").disabled = !flagReason;
+}
+function closeFlag() { $("flagDlg").classList.remove("on"); }
+async function sendFlag() {
+  if (!flagReason) return;
+  $("fdSend").disabled = true;
+  const js = await fetch(`/api/checkpoints/${flagId}/flag`, { method: "POST", headers: apiHeaders(),
+    body: JSON.stringify({ reason: flagReason, note: $("fdNote").value.trim() }) }).then(r => r.json()).catch(() => null);
+  closeFlag();
+  toast(!js || !js.ok ? t("sendErr") : js.already ? t("flagAlready") : t("flagThanks"));
+}
+
 // Alcohol checkpoints carry a road-safety message wherever they are shown or shared.
 const ICON_NODRINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v6M9 21h6"/><path d="M3 3l18 18"/></svg>';
 async function shareReport(id) {
@@ -1448,6 +1530,7 @@ function renderFeed() {
     html += `<div class="more" onclick="staleOpen=!staleOpen;renderFeed()"><span>${t("staleHead", stale.length)}</span><span>${staleOpen ? "▲" : "▼"}</span></div>`;
     if (staleOpen) html += stale.map(x => rowHtml(x.cp, x.dist)).join("");
   }
+  html += legalLinksHtml();
   $("feedScroll").innerHTML = html;
   if (panelView === "near") updateCollapsed();
 }
@@ -1582,7 +1665,7 @@ function openDetail(id) {
     <h3 class="sec" style="margin-top:12px">${t("secStill")}</h3>
     <div class="vote2"><button class="vote yes" onclick="vote(${cp.id},true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${t("stillThere")}</button><button class="vote no" onclick="vote(${cp.id},false)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>${t("gone")}</button></div>
     <div class="nav-pair">${navPair(gmapsUrl(cp), amapsUrl(cp), "detail")}</div>
-    <div class="foot"><button onclick="shareReport(${cp.id})">${ICON_SHARE}${t("share")}</button></div>`;
+    <div class="foot"><button onclick="shareReport(${cp.id})">${ICON_SHARE}${t("share")}</button><button onclick="openFlag(${cp.id})">${ICON_FLAG}${t("flagBtn")}</button></div>`;
   showView("detail");
   $("panel").classList.remove("tint-cp", "tint-inc"); $("panel").classList.add(inc ? "tint-inc" : "tint-cp");
   setPanel("detail");
@@ -2560,7 +2643,8 @@ $("ibGo").onclick = async () => {
   if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; }
   hideInstall();
 };
-setTimeout(showInstall, 1500);           // every browser visit, after the map has appeared
+// First visit (or after the privacy notice / terms change): show the notice instead of the install prompt.
+setTimeout(() => { if (!legalAcked()) showLegal(); else showInstall(); }, 1500);
 
 (() => { const u = new URL(location.href); if (u.searchParams.has("_")) { u.searchParams.delete("_"); history.replaceState(null, "", u.pathname + u.search + u.hash); } })();
 initMaps();

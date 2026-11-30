@@ -44,6 +44,15 @@
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; min-width: 0; }
   .card-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .fcount { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #E5484D; color: #fff; font-size: 12px; text-align: center; margin-left: 4px; }
+  .flag { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+  .flag:first-child { border-top: 0; }
+  .flag .fm { flex: 1; min-width: 0; font-size: 13px; color: var(--text-2); }
+  .flag .fm b { display: block; font-size: 14.5px; color: var(--text); }
+  .flag .fm .why { margin-top: 3px; } .flag .fm .note { margin-top: 4px; color: var(--muted); font-style: italic; }
+  .flag .fa { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .flag .fa a, .flag .fa button { font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); cursor: pointer; text-decoration: none; }
+  .flag .fa .rm { background: #E5484D; border-color: #E5484D; color: #fff; }
   .card h3 { font-size: 15px; font-weight: 700; } .card .q { font-size: 12.5px; color: var(--muted); }
   .main { margin-top: 12px; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -90,6 +99,11 @@
     </div>
   </header>
   <div class="eng" id="eng"></div>
+
+  <div class="card flags" id="flagsCard" style="display:none;margin-bottom:12px">
+    <div class="card-h"><div><h3>Reports to review <span class="fcount" id="flagsN"></span></h3><div class="q">Users flagged these. Nothing is hidden until you decide.</div></div></div>
+    <div id="flagsList"></div>
+  </div>
 
   <div class="kpis" id="kpis"></div>
 
@@ -293,6 +307,34 @@ hbar("cFeat", D.features.map(([k, n, u]) => [nm(k), n, `${fmt(u)} unique users`]
 
 renderMain();
 renderBreakdown();
+
+/* ---------- complaint review (notice-and-takedown) ---------- */
+const ADMIN_TOKEN = new URLSearchParams(location.search).get("token") || "";
+const REASON = { fake: "False / not there", wrong_place: "Wrong place or type", offensive: "Offensive", other: "Other" };
+const esc2 = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function loadFlags() {
+  const js = await fetch(`/api/admin/flags?token=${encodeURIComponent(ADMIN_TOKEN)}`).then(r => r.json()).catch(() => null);
+  const list = (js && js.flags) || [];
+  document.getElementById("flagsCard").style.display = list.length ? "" : "none";
+  document.getElementById("flagsN").textContent = list.length;
+  document.getElementById("flagsList").innerHTML = list.map(f => {
+    const r = f.report;
+    const when = new Date(f.last * 1000).toLocaleString("en-GB", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const why = Object.entries(f.reasons).map(([k, n]) => `${REASON[k] || k}${n > 1 ? " ×" + n : ""}`).join(" · ");
+    const state = r ? `${r.status} · ${r.confirms} confirmed · ${r.dismisses} said gone` : "already deleted";
+    return `<div class="flag"><div class="fm"><b>${esc2(f.label)} <span style="font-weight:400;color:var(--muted)">· ${esc2(f.type)}</span></b>
+      ${f.count} complaint${f.count > 1 ? "s" : ""}, latest ${when} · ${state}
+      <div class="why">${esc2(why)}</div>${f.notes.map(n => `<div class="note">“${esc2(n)}”</div>`).join("")}</div>
+      <div class="fa">${r ? `<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" rel="noopener">Map</a>` : ""}
+        <button onclick="resolveFlag(${f.report_id},'keep')">Keep</button><button class="rm" onclick="resolveFlag(${f.report_id},'remove')">Remove</button></div></div>`;
+  }).join("");
+}
+async function resolveFlag(id, action) {
+  if (action === "remove" && !confirm("Delete this report for everyone? This can't be undone.")) return;
+  await fetch(`/api/admin/reports/${id}/resolve?token=${encodeURIComponent(ADMIN_TOKEN)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+  loadFlags();
+}
+loadFlags();
 </script>
 </body>
 </html>

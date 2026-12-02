@@ -447,7 +447,8 @@ def terms_page():
 @app.route("/manifest.webmanifest")
 def manifest():
     return app.response_class(json.dumps({
-        "name": "glubDD", "short_name": "glubDD", "start_url": "/", "scope": "/", "display": "standalone",
+        "id": "/", "name": "glubDD", "short_name": "glubDD", "start_url": "/", "scope": "/", "display": "standalone",
+        "description": "แผนที่จุดตรวจและเหตุบนถนน จากผู้ใช้ — Road checkpoints and incidents shared by drivers",
         "background_color": "#111214", "theme_color": "#111214", "lang": "th",
         "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"}],
@@ -456,10 +457,13 @@ def manifest():
 
 @app.route("/sw.js")
 def service_worker():
-    # Minimal network-first worker: makes the site installable, always serves fresh content.
-    js = "self.addEventListener('install',e=>self.skipWaiting());" \
-         "self.addEventListener('activate',e=>self.clients.claim());" \
-         "self.addEventListener('fetch',e=>{});"
+    # Network-first worker. It keeps a copy of the start page so the app opens (with an offline
+    # message from the browser for live data) when there is no connection; this also meets Chrome's
+    # installability check, so Android shows the one-tap install prompt.
+    js = ("const C='gd-v2';"
+          "self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.add('/')).catch(()=>{}));});"
+          "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
+          "self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>caches.match('/')));}});")
     return app.response_class(js, mimetype="application/javascript", headers={"Cache-Control": "no-cache"})
 
 

@@ -604,6 +604,7 @@
   #installBar img { width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0; }
   .ib-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; color: var(--muted); }
   .ib-txt b { font-size: 14px; color: var(--text); }
+  .ib-share { display: inline-flex; width: 15px; height: 15px; vertical-align: -3px; color: var(--blue); } .ib-share svg { width: 100%; height: 100%; }
   #ibGo { border: none; background: var(--blue); color: #fff; font-weight: 700; font-size: 13.5px; height: 34px; padding: 0 14px; border-radius: 999px; white-space: nowrap; }
   #ibX { border: none; background: none; color: var(--muted); width: 28px; height: 28px; font-size: 14px; }
   @keyframes ibIn { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -821,7 +822,7 @@ const I18N = {
     dirUnknown: "เปิดเข็มทิศเพื่อระบุฝั่งถนน", heading: x => `มุ่งหน้าทิศ${x}`, dirL: "ทิศทาง",
     wrongSide: "อยู่อีกฝั่งถนน", flipped: "เปลี่ยนฝั่งแล้ว",
     installT: "เพิ่ม glubDD ไว้ที่หน้าจอโฮม", installGo: "ติดตั้ง", installGot: "เข้าใจแล้ว",
-    installIOS: "แชร์ ⬆︎ → “เพิ่มไปยังหน้าจอโฮม”", installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "เปิดเร็วเหมือนแอป ไม่ต้องดาวน์โหลด",
+    installIOS: x => `แตะ ${x} แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”`, installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "ฟรี เปิดเร็วเหมือนแอป ไม่ต้องโหลดจากสโตร์",
     plSearchPh: "ค้นหาสถานที่", savePlace: "บันทึกสถานที่", savedPlace: "สถานที่ที่บันทึกไว้", suggestions: "คำแนะนำ", save: "บันทึก", replace: "แทนที่ของเดิม",
     yourPlaces: "สถานที่ของคุณ", placeNameL: "ตั้งชื่อสถานที่", placeLocal: "บันทึกไว้ในเครื่องนี้เท่านั้น เลื่อนแผนที่ให้หมุดตรงสถานที่",
     placeSaved: n => `บันทึก “${n}” แล้ว`,
@@ -887,7 +888,7 @@ const I18N = {
     dirUnknown: "Turn on the compass to set the road side", heading: x => `Heading ${x}`, dirL: "Direction",
     wrongSide: "It's on the other side of the road", flipped: "Side changed",
     installT: "Add glubDD to home screen", installGo: "Install", installGot: "Got it",
-    installIOS: "Tap Share ⬆︎ then “Add to Home Screen”", installOther: "⋮ menu → “Add to Home screen”", installAndroid: "Opens like an app — no download",
+    installIOS: x => `Tap ${x} then “Add to Home Screen”`, installOther: "⋮ menu → “Add to Home screen”", installAndroid: "Free, opens like an app, no app store needed",
     plSearchPh: "Search for a place", savePlace: "Save place", savedPlace: "Saved place", suggestions: "Suggestions", save: "Save", replace: "Replace existing",
     yourPlaces: "Your places", placeNameL: "Enter a custom name", placeLocal: "Saved on this device only. Move the map to put the pin on the place.",
     placeSaved: n => `Saved “${n}”`,
@@ -943,8 +944,8 @@ const I18N = {
     liveTraffic: "live traffic", noTraffic: "without traffic", delay: m => `+${m} min traffic`, toll: "Tollway", noToll: "No tollway",
   },
 };
-const PIN_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/></svg>';
-const PIN_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/></svg>';
+const PIN_SIREN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18v-5a5.5 5.5 0 0 1 11 0v5"/><path d="M4 18h16v3H4z"/><path d="M12 2.5v2M4.6 5.6l1.4 1.4M19.4 5.6 18 7"/><path d="M10 13.2a2 2 0 0 1 2-2"/></svg>';
+const PIN_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.3"/><circle cx="12" cy="17.2" r="1.25" fill="currentColor" stroke="none"/></svg>';
 // Report types: stable codes stored in the DB; th/en are display names.
 // Thai names follow police/news usage (e.g. "ตรวจวัดแอลกอฮอล์", not slang "เช็คลมปาก") and
 // Royal Institute spelling (หมวกกันน็อก). cat: category; g: photo-check group in clip_labels.json.
@@ -980,7 +981,7 @@ function setCat(c) {
   if (panelView === "route") updateCollapsed();
 }
 function catButtons(cur, fn) {
-  const ic = { all: "", checkpoint: `<span class="seg-ic cp">${PIN_SHIELD}</span>`, incident: `<span class="seg-ic inc">${PIN_WARN}</span>` };
+  const ic = { all: "", checkpoint: `<span class="seg-ic cp">${PIN_SIREN}</span>`, incident: `<span class="seg-ic inc">${PIN_WARN}</span>` };
   return ["all", "checkpoint", "incident"].map(c => `<button class="${cur === c ? "on" : ""}" onclick="${fn}('${c}')">${ic[c]}${t("c_" + c)}</button>`).join("");
 }
 // Panel top section shared by Nearby and Route: recency legend + category filter.
@@ -993,7 +994,7 @@ function recLegendHtml() {
 function catSegHtml() { return `<div class="seg cat-seg">${catButtons(catFilter, "setCat")}</div>`; }
 // One-line legend (used in the route panel): category pin styles + recency dots.
 function legendInline() {
-  return `<div class="leg-line"><span class="mk-s cp"><span class="ic">${PIN_SHIELD}</span>${t("tagCheckpoint")}</span>
+  return `<div class="leg-line"><span class="mk-s cp"><span class="ic">${PIN_SIREN}</span>${t("tagCheckpoint")}</span>
     <span class="mk-s inc"><span class="ic">${PIN_WARN}</span>${t("tagIncident")}</span>
     <span class="lg-i"><i style="background:var(--fresh)"></i>${t("legFreshS")}</span>
     <span class="lg-i"><i style="background:var(--aging)"></i>${t("legAgingS")}</span>
@@ -1263,7 +1264,7 @@ function agoText(min) {
 }
 function distText(m) { return m < 1000 ? `${Math.round(m)} ${t("m")}` : `${(m/1000).toFixed(1)} ${t("km")}`; }
 
-// Map pins: pill style shows the CATEGORY (shield = checkpoint; yellow border + warning = incident),
+// Map pins: pill style shows the CATEGORY (siren = checkpoint; yellow border + warning = incident),
 // the dot shows RECENCY (red <1h, orange 1–3h, grey >3h). Same encoding as the legend.
 function pinColor(cp) {
   return cp.age_minutes <= 60 ? "var(--fresh)" : cp.age_minutes <= 180 ? "var(--aging)" : "var(--stale)";
@@ -1323,7 +1324,7 @@ function renderLegalText() {
 }
 function legalAcked() { try { return localStorage.getItem("gd-legal") === LEGAL_VER; } catch (e) { return true; } }
 function showLegal() { renderLegalText(); $("legalBar").classList.add("on"); }
-$("lbOk").onclick = () => { try { localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {} $("legalBar").classList.remove("on"); };
+$("lbOk").onclick = () => { try { localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {} $("legalBar").classList.remove("on"); setTimeout(maybeShowInstall, 800); };
 
 const FLAG_REASONS = ["fake", "wrong_place", "offensive", "other"];
 let flagId = null, flagReason = null;
@@ -1386,7 +1387,7 @@ function renderMap() {
 
 // One icon per report type (same 24px, 2px rounded-stroke style as the category icons).
 const TYPE_ICON = {
-  general: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  general: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18v-5a5.5 5.5 0 0 1 11 0v5"/><path d="M4 18h16v3H4z"/><path d="M12 2.5v2M4.6 5.6l1.4 1.4M19.4 5.6 18 7"/><path d="M10 13.2a2 2 0 0 1 2-2"/></svg>',
   alcohol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="9" width="10" height="12" rx="2.5"/><rect x="9.5" y="12" width="5" height="3" rx=".5"/><path d="M12 9V5.5a2 2 0 0 1 2-2h1.5"/></svg>',
   license_helmet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16a8.5 8.5 0 0 1 17 0v2.5h-17z"/><path d="M12 7.5V12h8.2"/><path d="M3.5 18.5h17"/></svg>',
   speed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18a8.5 8.5 0 1 1 15 0"/><path d="M12 14l4.5-4.5"/><circle cx="12" cy="14" r="1.2"/></svg>',
@@ -1396,12 +1397,12 @@ const TYPE_ICON = {
   truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17V6a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 6v11h2.5"/><path d="M14 9h3.6a1 1 0 0 1 .8.4l3.4 4.4V17h-2.3"/><path d="M9.5 17h5"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg>',
   accident: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3.5a1 1 0 0 1-1-1v-3.3a2 2 0 0 1 .4-1.2L5 8.5a1.5 1.5 0 0 1 1.2-.5h7.6a1.5 1.5 0 0 1 1.2.5l2.5 3H20a1.5 1.5 0 0 1 1.5 1.5v3a1 1 0 0 1-1 1H19"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/><path d="M19 3.5l-1 2.5M22 6.5l-2.5.8M15.5 3l.6 2.4"/></svg>',
   roadwork: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5h4l4.5 15h-13z"/><path d="M8 11h8"/><path d="M3 20.5h18"/></svg>',
-  flood: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c1.7 0 1.7-1.5 3.3-1.5S7 15 8.7 15s1.7-1.5 3.3-1.5S13.7 15 15.3 15s1.7-1.5 3.4-1.5S20.3 15 22 15"/><path d="M2 20c1.7 0 1.7-1.5 3.3-1.5S7 20 8.7 20s1.7-1.5 3.3-1.5S13.7 20 15.3 20s1.7-1.5 3.4-1.5S20.3 20 22 20"/><path d="M12 3s-3.5 3.8-3.5 6.3a3.5 3.5 0 0 0 7 0C15.5 6.8 12 3 12 3z"/></svg>',
+  flood: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5"/><path d="M6.5 8.7V13.5M17.5 8.7V13.5"/><path d="M2 16.5c1.7 0 1.7-1.5 3.3-1.5s1.7 1.5 3.4 1.5 1.7-1.5 3.3-1.5 1.7 1.5 3.3 1.5 1.7-1.5 3.4-1.5 1.6 1.5 3.3 1.5"/><path d="M2 21c1.7 0 1.7-1.5 3.3-1.5S7 21 8.7 21s1.7-1.5 3.3-1.5 1.7 1.5 3.3 1.5 1.7-1.5 3.4-1.5S20.3 21 22 21"/></svg>',
   blocked: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="6" rx="1"/><path d="M7 7l-3 6M12.5 7l-3 6M18 7l-3 6"/><path d="M6 13v7M18 13v7"/></svg>',
 };
 function typeIcon(k) { return TYPE_ICON[k] || TYPE_ICON.general; }
-const ICON_CP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>';
-const ICON_INC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></svg>';
+const ICON_CP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18v-5a5.5 5.5 0 0 1 11 0v5"/><path d="M4 18h16v3H4z"/><path d="M12 2.5v2M4.6 5.6l1.4 1.4M19.4 5.6 18 7"/><path d="M10 13.2a2 2 0 0 1 2-2"/></svg>';
+const ICON_INC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.3"/><circle cx="12" cy="17.2" r="1.25" fill="currentColor" stroke="none"/></svg>';
 const ICON_GO = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>';
 const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
 // Destination / report pin: red, Google-Maps style.
@@ -2134,7 +2135,7 @@ function drawRouteLabels() {
   routeData.forEach((r, i) => {
     if (!routeMatches(r)) return;
     const ncp = r.hits.filter(h => catOf(h.cp) === "checkpoint").length, ninc = r.hits.length - ncp;
-    const ic = `${r.toll ? `<span>${ICON_TOLL}</span>` : ""}${ncp ? `<span class="c-cp">${PIN_SHIELD}${ncp}</span>` : ""}${ninc ? `<span class="c-inc">${PIN_WARN}${ninc}</span>` : ""}`;
+    const ic = `${r.toll ? `<span>${ICON_TOLL}</span>` : ""}${ncp ? `<span class="c-cp">${PIN_SIREN}${ncp}</span>` : ""}${ninc ? `<span class="c-inc">${PIN_WARN}${ninc}</span>` : ""}`;
     const html = `<div class="rlab ${i === selRoute ? "sel" : ""}"><b>${t("mins", r.mins)}</b><div class="rl-ic">${ic}</div></div>`;
     L.marker(routeLabelPoint(i), { icon: L.divIcon({ className: "rlab-wrap", html, iconSize: [0, 0] }), zIndexOffset: i === selRoute ? 900 : 800, bubblingMouseEvents: false })
       .on("click", () => { selRoute = i; drawRoutes(); renderRouteSummary(); })
@@ -2183,7 +2184,7 @@ function renderRouteSummary() {
           <b>${t("routeN", i + 1)}</b>
           <span class="ro-sub">${t("minKm", r.mins, r.km.toFixed(1))}${r.toll == null ? "" : `<span class="tl-ic ${r.toll ? "yes" : "no"}" title="${t(r.toll ? "toll" : "noToll")}">${r.toll ? ICON_TOLL : ICON_NOTOLL}</span>`}</span>
         </div>
-        <div class="ro-badges">${catFilter !== "incident" ? `<span class="cnt ${n ? "cp" : "zero"}" title="${n ? t("cpN", n) : t("cpNone")}"><span class="seg-ic cp">${PIN_SHIELD}</span>${n}</span>` : ""}${catFilter !== "checkpoint" ? `<span class="cnt ${ni ? "inc" : "zero"}" title="${t("incN", ni)}"><span class="seg-ic inc">${PIN_WARN}</span>${ni}</span>` : ""}</div>
+        <div class="ro-badges">${catFilter !== "incident" ? `<span class="cnt ${n ? "cp" : "zero"}" title="${n ? t("cpN", n) : t("cpNone")}"><span class="seg-ic cp">${PIN_SIREN}</span>${n}</span>` : ""}${catFilter !== "checkpoint" ? `<span class="cnt ${ni ? "inc" : "zero"}" title="${t("incN", ni)}"><span class="seg-ic inc">${PIN_WARN}</span>${ni}</span>` : ""}</div>
       </div>`;
   };
   const others = visible.filter(i => i !== selRoute);
@@ -2212,7 +2213,7 @@ function renderRouteSummary() {
         <div class="ibtns"><button class="ibtn tune" onclick="setPanel(panelState()==='full'?'collapsed':'full')" aria-label="${t("routeOpts")}" title="${t("routeOpts")}">${ICON_TUNE}</button>
         <button class="ibtn" onclick="closeRoute()" aria-label="${t("closeRoute")}">✕</button></div></div>
       <div class="rt-facts" onclick="setPanel('full')">
-        ${fact(ncp ? "cp" : "zero", PIN_SHIELD, ncp ? t("cpN", ncp) : "0")}
+        ${fact(ncp ? "cp" : "zero", PIN_SIREN, ncp ? t("cpN", ncp) : "0")}
         ${fact(ninc ? "inc" : "zero", PIN_WARN, ninc ? t("incN", ninc) : "0")}
         ${sel.toll == null ? "" : fact("tl", sel.toll ? ICON_TOLL : ICON_NOTOLL, `<span class="tx">${t(sel.toll ? "toll" : "noToll")}</span>`)}
       </div>
@@ -2544,7 +2545,7 @@ function switchTab(name) {
 }
 
 function renderChips() {
-  const ic = { checkpoint: `<span class="seg-ic cp">${PIN_SHIELD}</span>`, incident: `<span class="seg-ic inc">${PIN_WARN}</span>` };
+  const ic = { checkpoint: `<span class="seg-ic cp">${PIN_SIREN}</span>`, incident: `<span class="seg-ic inc">${PIN_WARN}</span>` };
   $("catSeg").innerHTML = ["checkpoint", "incident"].map(c =>
     `<button class="${reportCat === c ? "on" : ""}" onclick="setReportCat('${c}')">${ic[c]}${t("c_" + c)}</button>`).join("");
   $("typeChips").innerHTML = TYPE_KEYS.map((k, i) => (TYPES[k].cat !== reportCat || TYPES[k].retired) ? "" :
@@ -2668,31 +2669,42 @@ function track(kind, meta) {
     body: JSON.stringify({ standalone: IS_STANDALONE, platform, lang, src: src || "direct", new: isNew,
                            theme: document.documentElement.dataset.theme || "dark" }) }).catch(() => {});
 })();
+// Install prompt: only offered when it is ONE tap. Chrome/Edge/Samsung Internet fire beforeinstallprompt
+// (whenever they decide the site is installable, often after a few seconds) and our button opens the
+// browser's own install dialog. iPhone/iPad can't be installed from a web page, so Safari users get the
+// shortest possible instruction instead. Other browsers see nothing. Closing it snoozes it for 7 days.
 let installEvt = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if ($("installBar").classList.contains("on")) renderInstall(); });
-window.addEventListener("appinstalled", () => { track("installed"); hideInstall(); });
-const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const INSTALL_SNOOZE_MS = 7 * 86400000;
+function installSnoozed() { try { return Date.now() - (+localStorage.getItem("gd-install-x") || 0) < INSTALL_SNOOZE_MS; } catch (e) { return false; } }
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; maybeShowInstall(); });
+window.addEventListener("appinstalled", () => { track("installed"); installEvt = null; hideInstall(); });
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let installT = null;
 function renderInstall() {
-  $("ibHow").textContent = installEvt ? t("installAndroid") : IS_IOS ? t("installIOS") : t("installOther");
-  $("ibGo").textContent = installEvt ? t("installGo") : t("installGot");
+  $("ibHow").innerHTML = installEvt ? t("installAndroid") : t("installIOS", `<span class="ib-share">${ICON_SHARE}</span>`);
+  $("ibGo").textContent = t("installGo");
+  $("ibGo").style.display = installEvt ? "" : "none";
 }
 function hideInstall() { $("installBar").classList.remove("on"); clearTimeout(installT); }
-function showInstall() {
-  if (IS_STANDALONE) return;            // opened from the home-screen shortcut: never show
+function maybeShowInstall() {
+  if (IS_STANDALONE || installSnoozed() || !legalAcked() || $("installBar").classList.contains("on")) return;
+  if (!installEvt && !IS_IOS) return;                 // no one-tap install possible here
   renderInstall();
   $("installBar").classList.add("on");
   track("install_shown", { native: !!installEvt });
-  installT = setTimeout(hideInstall, IS_IOS ? 9000 : 7000);
+  clearTimeout(installT); installT = setTimeout(hideInstall, 15000);
 }
-$("ibX").onclick = hideInstall;
+$("ibX").onclick = () => { try { localStorage.setItem("gd-install-x", Date.now()); } catch (e) {} hideInstall(); };
 $("ibGo").onclick = async () => {
-  track("install_click", { native: !!installEvt });
-  if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; }
+  if (!installEvt) return;
+  track("install_click", { native: true });
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) {}
+  installEvt = null;
   hideInstall();
 };
 // First visit (or after the privacy notice / terms change): show the notice instead of the install prompt.
-setTimeout(() => { if (!legalAcked()) showLegal(); else showInstall(); }, 1500);
+setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1500);
 
 (() => { const u = new URL(location.href); if (u.searchParams.has("_")) { u.searchParams.delete("_"); history.replaceState(null, "", u.pathname + u.search + u.hash); } })();
 initMaps();

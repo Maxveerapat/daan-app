@@ -47,7 +47,7 @@
     --glass: rgba(30,32,40,.62);
     --glass-blue: rgba(52,70,140,.55);
     --panel-gap: 10px;
-    --cp-ic: var(--cp-ic);     /* checkpoint icon/text accent */
+    --cp-ic: #FF6B5E;     /* checkpoint icon/text accent */
     --inc-ic: #FFD23F;    /* incident icon/text accent */
     --on-bg: var(--on-bg);     /* selected segment on a --s2 track */
   }
@@ -175,7 +175,7 @@
   .chip-ic { display: inline-flex; width: 17px; height: 17px; flex-shrink: 0; }
   .chip-ic svg { width: 100%; height: 100%; }
   .chip.cp .chip-ic { color: var(--cp-ic); } .chip.inc .chip-ic { color: var(--inc-ic); }
-  .chip.sel .chip-ic { color: #fff; }
+  .chip.sel .chip-ic { color: var(--blue-t); }
   .mk.dot { padding: 0; width: 18px; height: 18px; justify-content: center; border-width: 2px; }
   .mk.dot i { width: 8px; height: 8px; }
   .mk.dot.inc { border-radius: 4px; transform: translate(-50%, -50%) rotate(45deg); }
@@ -485,7 +485,8 @@
   #catSeg button.on { background: var(--on-bg); }
   .chips-grid, #typeChips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 0; }
   .chip { min-height: 38px; padding: 6px 8px; border-radius: 12px; border: none; background: var(--s2); font-size: 13.5px; font-weight: 400; line-height: 1.2; text-wrap: balance; }
-  .chip.sel { background: var(--blue); color: #fff; font-weight: 600; }
+  .chip { box-shadow: inset 0 0 0 1.5px transparent; }
+  .chip.sel { background: color-mix(in srgb, var(--blue) 12%, var(--sheet)); color: var(--blue-t); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--blue); }
   #pickWrap { position: relative; height: clamp(160px, calc(100dvh - 420px), 420px); margin: 0 10px; border-radius: 18px; overflow: hidden; }
   /* Location / photo steps: sheet takes the full screen height and the map/camera fills it */
   #sheetBody.tall { height: calc(100% - env(safe-area-inset-top) - 8px); max-height: none; }
@@ -822,7 +823,7 @@ const I18N = {
     dirUnknown: "เปิดเข็มทิศเพื่อระบุฝั่งถนน", heading: x => `มุ่งหน้าทิศ${x}`, dirL: "ทิศทาง",
     wrongSide: "อยู่อีกฝั่งถนน", flipped: "เปลี่ยนฝั่งแล้ว",
     installT: "เพิ่ม glubDD ไว้ที่หน้าจอโฮม", installGo: "ติดตั้ง", installGot: "เข้าใจแล้ว",
-    installIOS: x => `แตะ ${x} แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”`, installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "ฟรี เปิดเร็วเหมือนแอป ไม่ต้องโหลดจากสโตร์",
+    installIOS: x => `แตะ ${x} แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”`, installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "ฟรี เปิดได้เหมือนแอป",
     plSearchPh: "ค้นหาสถานที่", savePlace: "บันทึกสถานที่", savedPlace: "สถานที่ที่บันทึกไว้", suggestions: "คำแนะนำ", save: "บันทึก", replace: "แทนที่ของเดิม",
     yourPlaces: "สถานที่ของคุณ", placeNameL: "ตั้งชื่อสถานที่", placeLocal: "บันทึกไว้ในเครื่องนี้เท่านั้น เลื่อนแผนที่ให้หมุดตรงสถานที่",
     placeSaved: n => `บันทึก “${n}” แล้ว`,
@@ -888,7 +889,7 @@ const I18N = {
     dirUnknown: "Turn on the compass to set the road side", heading: x => `Heading ${x}`, dirL: "Direction",
     wrongSide: "It's on the other side of the road", flipped: "Side changed",
     installT: "Add glubDD to home screen", installGo: "Install", installGot: "Got it",
-    installIOS: x => `Tap ${x} then “Add to Home Screen”`, installOther: "⋮ menu → “Add to Home screen”", installAndroid: "Free, opens like an app, no app store needed",
+    installIOS: x => `Tap ${x} then “Add to Home Screen”`, installOther: "⋮ menu → “Add to Home screen”", installAndroid: "Free, opens like an app",
     plSearchPh: "Search for a place", savePlace: "Save place", savedPlace: "Saved place", suggestions: "Suggestions", save: "Save", replace: "Replace existing",
     yourPlaces: "Your places", placeNameL: "Enter a custom name", placeLocal: "Saved on this device only. Move the map to put the pin on the place.",
     placeSaved: n => `Saved “${n}”`,

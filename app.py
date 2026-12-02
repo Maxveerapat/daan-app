@@ -4,6 +4,7 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
+import threading
 import time
 from pathlib import Path
 
@@ -25,7 +26,6 @@ HIDE_AFTER_SECONDS = 12 * 3600     # drop from API entirely after 12h
 DEDUP_RADIUS_M = 500               # same category + same direction within this radius -> one report
 DEDUP_NODIR_M = 150                # if either report has no direction, only merge this close
 DEDUP_MAX_ANGLE = 60               # directions within this many degrees count as "same side"
-SNAP_MAX_M = 40                    # snap a directed pin to the matching carriageway if this close
 DISMISS_THRESHOLD = 2              # this many "gone" votes clears a checkpoint
 
 # ---------- report types ----------
@@ -74,14 +74,11 @@ _recent_reports = {}               # client id -> [timestamps]
 TOMTOM_KEY = os.environ.get("TOMTOM_KEY", "").strip()
 TOMTOM_ROUTE_URL = "https://api.tomtom.com/routing/1/calculateRoute/{o_lat},{o_lng}:{d_lat},{d_lng}/json"
 TOMTOM_SEARCH_URL = "https://api.tomtom.com/search/2/search/{q}.json"
-PHOTON_URL = "https://photon.komoot.io/api/"
-NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+# TomTom's free tier allows 2,500 non-tile requests a day (routing + search share it). We stop at
+# TOMTOM_DAILY_LIMIT (a margin below 2,500) and keep SEARCH_RESERVE of it for route requests.
+TOMTOM_DAILY_LIMIT = int(os.environ.get("TOMTOM_DAILY_LIMIT", "2400"))
+SEARCH_RESERVE = int(os.environ.get("TOMTOM_SEARCH_RESERVE", "400"))
 
-# Optional fallback: free OpenRouteService key (https://openrouteservice.org/dev/#/signup). Set it as an
-# environment variable on the server (Render → Environment) so it never ships to the browser.
-ORS_KEY = os.environ.get("ORS_KEY", "").strip()
-ORS_URL = "https://api.openrouteservice.org/v2/directions/driving-car/geojson"
-OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{o_lng},{o_lat};{d_lng},{d_lat}?overview=full&geometries=geojson&alternatives=3"
 
 app = Flask(__name__, instance_path=str(APP_DIR / "instance"))
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -466,12 +463,21 @@ def service_worker():
     return app.response_class(js, mimetype="application/javascript", headers={"Cache-Control": "no-cache"})
 
 
+@app.route("/api/quota")
+def quota():
+    """Today's TomTom budget, so the app can say up front when route planning is paused."""
+    used = tomtom_used()
+    return jsonify({"routes": used + 2 <= TOMTOM_DAILY_LIMIT, "search": used + 1 <= TOMTOM_DAILY_LIMIT - SEARCH_RESERVE,
+                    "used": used, "limit": TOMTOM_DAILY_LIMIT, "reset_at": quota_reset_at()})
+
+
 @app.route("/api/health")
 def health():
     """Which storage is live (no secrets) — handy after changing DATABASE_URL."""
     try:
         n = get_db().scalar("SELECT COUNT(*) FROM checkpoints")
-        return jsonify({"ok": True, "db": "postgres" if dbmod.IS_PG else "sqlite", "reports": n})
+        return jsonify({"ok": True, "db": "postgres" if dbmod.IS_PG else "sqlite", "reports": n,
+                        "tomtom_today": tomtom_used(), "tomtom_limit": TOMTOM_DAILY_LIMIT})
     except Exception as e:  # noqa: BLE001 — report connectivity problems, not crash
         app.logger.warning("health check failed: %s", e)
         return jsonify({"ok": False, "db": "postgres" if dbmod.IS_PG else "sqlite"}), 503
@@ -569,8 +575,6 @@ def add_checkpoint():
     if haversine_m(lat, lng, ulat, ulng) > REPORT_MAX_DIST_M:
         return jsonify({"ok": False, "error": "too_far"}), 400
     _recent_reports.setdefault(_client_id(), []).append(time.time())
-    if heading is not None:
-        lat, lng = _snap_to_carriageway(lat, lng, heading)
 
     now = int(time.time())
     db = get_db()
@@ -615,21 +619,6 @@ def add_checkpoint():
     log_submission(db, "report", new_id)
     db.commit()
     return jsonify({"ok": True, "merged": False, "id": new_id})
-
-
-def _snap_to_carriageway(lat, lng, heading):
-    """On divided roads each direction is its own OSM way; OSRM /nearest with a bearing picks the
-    carriageway running that way. Only small moves are applied; any failure keeps the pin as-is."""
-    try:
-        url = (f"https://router.project-osrm.org/nearest/v1/driving/{lng},{lat}"
-               f"?number=1&bearings={int(heading)},45")
-        wp = _http_json(url, timeout=4).get("waypoints", [])
-        if wp and wp[0].get("distance", 1e9) <= SNAP_MAX_M:
-            slng, slat = wp[0]["location"]
-            return slat, slng
-    except NET_ERRORS as e:
-        app.logger.info("snap skipped: %s", e)
-    return lat, lng
 
 
 @app.route("/api/checkpoints/<int:cid>/flip", methods=["POST"])
@@ -781,42 +770,6 @@ def _http_json(url, body=None, headers=None, timeout=15):
         return json.loads(r.read())
 
 
-def _ors_routes(o, d, avoid_tolls):
-    body = {
-        "coordinates": [[o[1], o[0]], [d[1], d[0]]],
-        "alternative_routes": {"target_count": 3, "share_factor": 0.6, "weight_factor": 1.6},
-        "extra_info": ["tollways", "waycategory"],
-    }
-    if avoid_tolls:
-        body["options"] = {"avoid_features": ["tollways"]}
-    js = _http_json(ORS_URL, body, {"Authorization": ORS_KEY, "Content-Type": "application/json"})
-    out = []
-    for f in js.get("features", []):
-        summ = f["properties"].get("summary", {})
-        toll_vals = f["properties"].get("extras", {}).get("tollways", {}).get("summary", [])
-        uses_toll = any(v.get("value") == 1 and v.get("distance", 0) > 0 for v in toll_vals)
-        wc = f["properties"].get("extras", {}).get("waycategory", {}).get("values")
-        # tollway/motorway sections as [start, end] indices into coords; None = unknown
-        restricted = [[s, e] for s, e, v in wc if v & 3] if wc is not None else None
-        out.append({
-            "coords": [[c[1], c[0]] for c in f["geometry"]["coordinates"]],
-            "km": summ.get("distance", 0) / 1000,
-            "mins": round(summ.get("duration", 0) / 60),
-            "toll": uses_toll,
-            "restricted": restricted,
-        })
-    return out
-
-
-def _osrm_routes(o, d):
-    js = _http_json(OSRM_URL.format(o_lat=o[0], o_lng=o[1], d_lat=d[0], d_lng=d[1]))
-    return [{
-        "coords": [[c[1], c[0]] for c in rt["geometry"]["coordinates"]],
-        "km": rt["distance"] / 1000,
-        "mins": round(rt["duration"] / 60),
-        "toll": None,  # unknown on OSRM
-        "restricted": None,  # unknown on OSRM → no route points
-    } for rt in js.get("routes", [])]
 
 
 def _tomtom_routes(o, d, avoid_tolls):
@@ -857,6 +810,69 @@ def _same_route(a, b):
 NET_ERRORS = (urllib.error.URLError, TimeoutError, ValueError, KeyError)
 
 
+# ---------- TomTom daily quota ----------
+class QuotaExceeded(Exception):
+    pass
+
+
+_quota_lock = threading.Lock()
+
+
+def _utc_day():
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def quota_reset_at():
+    """TomTom counts per UTC day: the quota resets at 00:00 UTC (07:00 Bangkok)."""
+    now = int(time.time())
+    return now - now % 86400 + 86400
+
+
+def tomtom_used(db=None):
+    db = db or get_db()
+    return db.scalar("SELECT calls FROM api_usage WHERE day = ? AND api = 'tomtom'", (_utc_day(),)) or 0
+
+
+def take_tomtom(n, reserve=0):
+    """Reserve n TomTom calls for today, or raise QuotaExceeded. Counted before calling so
+    failed calls still count (TomTom bills them too)."""
+    db = get_db()
+    with _quota_lock:
+        if tomtom_used(db) + n > TOMTOM_DAILY_LIMIT - reserve:
+            raise QuotaExceeded()
+        db.execute("INSERT INTO api_usage (day, api, calls) VALUES (?, 'tomtom', ?) "
+                   "ON CONFLICT (day, api) DO UPDATE SET calls = api_usage.calls + excluded.calls", (_utc_day(), n))
+        db.commit()
+
+
+def _quota_response():
+    return jsonify({"error": "quota", "reset_at": quota_reset_at()}), 429
+
+
+class _TTLCache:
+    """Small in-memory cache so repeated searches/routes don't spend quota."""
+    def __init__(self, ttl, size):
+        self.ttl, self.size, self.d = ttl, size, {}
+
+    def get(self, k):
+        v = self.d.get(k)
+        return v[1] if v and time.time() - v[0] < self.ttl else None
+
+    def put(self, k, val):
+        if len(self.d) >= self.size:
+            for old in sorted(self.d, key=lambda x: self.d[x][0])[: self.size // 4]:
+                self.d.pop(old, None)
+        self.d[k] = (time.time(), val)
+
+
+_route_cache = _TTLCache(300, 500)        # same trip within 5 min (traffic changes)
+_search_cache = _TTLCache(86400, 3000)    # same text near the same place within a day
+
+
+def _tomtom_quota_error(e):
+    return isinstance(e, urllib.error.HTTPError) and e.code in (403, 429)
+
+
 @app.route("/api/routes")
 def routes():
     try:
@@ -864,39 +880,37 @@ def routes():
         d = (float(request.args["dlat"]), float(request.args["dlng"]))
     except (KeyError, ValueError):
         return jsonify({"error": "bad coordinates"}), 400
-
-    # Providers in order of preference. Each is asked for its normal options with tolls
-    # allowed AND with tolls avoided.
-    providers = []
-    if TOMTOM_KEY:
-        providers.append(("tomtom", _tomtom_routes))
-    if ORS_KEY:
-        providers.append(("ors", _ors_routes))
-
-    found, engine = [], "osrm"
-    for name, fn in providers:
-        for avoid in (False, True):
-            try:
-                for r in fn(o, d, avoid):
-                    if r["coords"] and not any(_same_route(r, x) for x in found):
-                        found.append(r)
-            except NET_ERRORS as e:
-                app.logger.warning("%s failed (avoid_tolls=%s): %s", name, avoid, e)
-        if found:
-            engine = name
-            break
-    if not found:
+    if not TOMTOM_KEY:
+        return jsonify({"error": "routing not configured"}), 503
+    key = (round(o[0], 4), round(o[1], 4), round(d[0], 4), round(d[1], 4))
+    cached = _route_cache.get(key)
+    if cached:
+        return jsonify(cached)
+    # Two TomTom calls: normal options with tolls allowed, and with tolls avoided.
+    try:
+        take_tomtom(2)
+    except QuotaExceeded:
+        return _quota_response()
+    found = []
+    for avoid in (False, True):
         try:
-            found = _osrm_routes(o, d)
+            for r in _tomtom_routes(o, d, avoid):
+                if r["coords"] and not any(_same_route(r, x) for x in found):
+                    found.append(r)
         except NET_ERRORS as e:
-            app.logger.warning("OSRM failed: %s", e)
-            return jsonify({"error": "routing unavailable"}), 502
+            app.logger.warning("tomtom route failed (avoid_tolls=%s): %s", avoid, e)
+            if _tomtom_quota_error(e):
+                return _quota_response()
+    if not found:
+        return jsonify({"error": "routing unavailable"}), 502
     found.sort(key=lambda r: r["mins"])  # travel time only
-    return jsonify({"engine": engine, "traffic": engine == "tomtom", "routes": found})
+    out = {"engine": "tomtom", "traffic": True, "routes": found}
+    _route_cache.put(key, out)
+    return jsonify(out)
 
 
 # ---------- place search (autocomplete) ----------
-# TomTom fuzzy search (typo-tolerant, typeahead) when TOMTOM_KEY is set, else Photon (free).
+# TomTom fuzzy search (typo-tolerant, typeahead). TomTom is the only routing/search provider.
 
 def _tomtom_search(q, lat, lng, lang):
     params = {
@@ -920,49 +934,6 @@ def _tomtom_search(q, lat, lng, lang):
     return out
 
 
-def _photon_search(q, lat, lng, lang):
-    params = {"q": q, "limit": 7}
-    if lat is not None:
-        params.update(lat=lat, lon=lng, location_bias_scale=0.3)
-    if lang == "en":
-        params["lang"] = "en"
-    js = _http_json(PHOTON_URL + "?" + urllib.parse.urlencode(params),
-                    headers={"User-Agent": "daan-app-prototype"})
-    out = []
-    for f in js.get("features", []):
-        p = f.get("properties", {})
-        if p.get("countrycode") and p["countrycode"] != "TH":
-            continue
-        street = " ".join(x for x in (p.get("housenumber"), p.get("street")) if x)
-        parts = [street, p.get("locality") or p.get("district"), p.get("city")]
-        name = p.get("name") or street or p.get("city", "")
-        lng_, lat_ = f["geometry"]["coordinates"]
-        out.append({
-            "name": name,
-            "address": ", ".join(x for x in parts if x and x != name),
-            "lat": lat_, "lng": lng_,
-            "dist_m": haversine_m(lat, lng, lat_, lng_) if lat is not None else None,
-        })
-    return out
-
-
-def _nominatim_search(q, lat, lng, lang):
-    # Nominatim's usage policy forbids autocomplete, so this is only used on an explicit
-    # submit (Enter / Check) — it handles Thai-script queries that Photon misses.
-    params = {"format": "jsonv2", "limit": 5, "countrycodes": "th", "q": q, "accept-language": lang}
-    if lat is not None:
-        params.update(viewbox=f"{lng-0.5},{lat+0.5},{lng+0.5},{lat-0.5}")
-    js = _http_json(NOMINATIM_URL + "?" + urllib.parse.urlencode(params),
-                    headers={"User-Agent": "daan-app-prototype"})
-    out = []
-    for r in js:
-        lat_, lng_ = float(r["lat"]), float(r["lon"])
-        name = r.get("name") or r["display_name"].split(",")[0]
-        addr = ", ".join(x.strip() for x in r["display_name"].split(",")[1:4])
-        out.append({"name": name, "address": addr, "lat": lat_, "lng": lng_,
-                    "dist_m": haversine_m(lat, lng, lat_, lng_) if lat is not None else None})
-    return out
-
 
 @app.route("/api/search")
 def search():
@@ -974,23 +945,26 @@ def search():
         lat, lng = float(request.args["lat"]), float(request.args["lng"])
     except (KeyError, ValueError):
         lat = lng = None
-    results = []
-    if TOMTOM_KEY:
-        try:
-            results = _tomtom_search(q, lat, lng, lang)
-        except NET_ERRORS as e:
-            app.logger.warning("TomTom search failed: %s", e)
-    if not results:
-        try:
-            results = _photon_search(q, lat, lng, lang)
-        except NET_ERRORS as e:
-            app.logger.warning("Photon search failed: %s", e)
-    if not results and request.args.get("final") == "1":
-        try:
-            results = _nominatim_search(q, lat, lng, lang)
-        except NET_ERRORS as e:
-            app.logger.warning("Nominatim search failed: %s", e)
+    if not TOMTOM_KEY:
+        return jsonify({"results": [], "error": "search not configured"}), 503
+    key = (q.lower(), lang, round(lat, 2) if lat is not None else None, round(lng, 2) if lng is not None else None)
+    cached = _search_cache.get(key)
+    if cached is not None:
+        return jsonify({"results": cached})
+    try:
+        take_tomtom(1, reserve=SEARCH_RESERVE)   # searches stop earlier so route requests keep some quota
+    except QuotaExceeded:
+        return _quota_response()
+    try:
+        results = _tomtom_search(q, lat, lng, lang)
+    except NET_ERRORS as e:
+        app.logger.warning("TomTom search failed: %s", e)
+        if _tomtom_quota_error(e):
+            return _quota_response()
+        return jsonify({"results": []})
+    _search_cache.put(key, results)
     return jsonify({"results": results})
+
 
 init_db()
 

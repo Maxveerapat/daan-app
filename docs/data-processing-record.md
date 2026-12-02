@@ -14,7 +14,7 @@ computer traffic data under the Computer Crime Act, and processing that is not o
 | 4 | Complaints | device ID, reason, free-text note, time (`flags`) | users who flag | notice-and-takedown review (CCA s.15) | s.24(5) | Neon | 365 days after resolution (`FLAG_KEEP_DAYS`) | admin |
 | 5 | Submission log | IP, user agent, device ID, action, report ID, time (`submission_log`) | users who submit anything | CCA s.26 traffic data; abuse handling | s.24(6) legal obligation | Neon | 95 days (`LOG_KEEP_DAYS`), auto-deleted | admin; authorities on lawful request |
 | 6 | Usage analytics | device ID, event kind, platform, language, theme, source, rounded report area (`events`) | all visitors | improve the app | s.24(5) | Neon | 395 days (`EVENT_KEEP_DAYS`) | admin (`/stats`) |
-| 7 | Place and route search | search text, start/end coordinates | users who search | find places and routes | s.24(5) | not stored; passed to providers | none | TomTom, OpenRouteService, OSRM, Photon, Nominatim |
+| 7 | Place and route search | search text, start/end coordinates | users who search | find places and routes | s.24(5) | not stored; passed to providers | none | TomTom |
 | 8 | Browser storage | device ID, language, theme, saved places | all visitors | app settings | s.24(5) | user's browser only | until the user clears it | — |
 | 9 | Hosting logs | IP, request path, time | all visitors | operate the service | s.24(5) | Render | Render's log retention | Render |
 

@@ -259,6 +259,8 @@
     background: var(--s1); border: none; font-size: 15px; color: var(--text); text-decoration: none; white-space: nowrap; overflow: hidden;
   }
   .chip-link::after { content: "›"; color: var(--muted); font-size: 20px; line-height: 1; }
+  .sg-quota { padding: 4px 8px 8px; } .sg-quota .safe-note { margin: 4px 0 0; }
+  .safe-note.quota i { color: var(--amber, #B86E00); }
   .safe-note { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--s1); }
   .safe-note i { width: 20px; height: 20px; flex-shrink: 0; color: var(--blue); margin-top: 1px; }
   .safe-note i svg { width: 100%; height: 100%; }
@@ -830,6 +832,10 @@ const I18N = {
     flagBtn: "แจ้งปัญหา", flagT: "แจ้งปัญหารายงานนี้", flagSub: "ผู้ดูแลจะตรวจสอบก่อนตัดสินใจ รายงานจะยังแสดงอยู่ระหว่างนี้",
     fr_fake: "ข้อมูลเท็จ / ไม่มีอยู่จริง", fr_wrong_place: "ตำแหน่งหรือประเภทไม่ถูกต้อง", fr_offensive: "ไม่เหมาะสม / หยาบคาย", fr_other: "อื่น ๆ",
     flagNote: "รายละเอียดเพิ่มเติม (ไม่บังคับ)", flagSend: "ส่ง", flagThanks: "ขอบคุณ ผู้ดูแลจะตรวจสอบ", flagAlready: "คุณแจ้งรายงานนี้ไปแล้ว",
+    quotaRouteT: "วันนี้คำนวณเส้นทางครบโควต้าฟรีแล้ว", quotaRouteS: t => `ใช้ได้อีกครั้ง ${t} น. ระหว่างนี้นำทางด้วย Google Maps หรือ Apple Maps ได้ และดูรายงานบนแผนที่ได้ตามปกติ`,
+    quotaRouteSub: "นำทางด้วยแอปแผนที่ของคุณ",
+    quotaSearchT: "วันนี้ค้นหาสถานที่ครบโควต้าฟรีแล้ว", quotaSearchS: t => `ใช้ได้อีกครั้ง ${t} น. แตะบนแผนที่เพื่อปักหมุดปลายทางแทน`,
+    quotaSearchPlaceT: "วันนี้ค้นหาสถานที่ครบโควต้าฟรีแล้ว", quotaSearchPlaceS: t => `ใช้ได้อีกครั้ง ${t} น. เลื่อนแผนที่เพื่อวางหมุดแทน`,
     noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง จุดตรวจช่วยลดอุบัติเหตุจากเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน จุดตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
     lastL: "ยืนยันล่าสุด", reportsL: "รายงานรวม", timesN: n => `${n} ครั้ง`, distL: "ห่างจากคุณ",
     openG: "เปิด Google Maps", openA: "เปิด Apple Maps", routeTitle: "เส้นทาง",
@@ -892,6 +898,10 @@ const I18N = {
     flagBtn: "Report a problem", flagT: "Report a problem", flagSub: "An admin reviews it before deciding. The report stays visible meanwhile.",
     fr_fake: "False / not really there", fr_wrong_place: "Wrong place or type", fr_offensive: "Offensive or inappropriate", fr_other: "Other",
     flagNote: "More details (optional)", flagSend: "Send", flagThanks: "Thanks, an admin will review it", flagAlready: "You've already reported this",
+    quotaRouteT: "Today's free route limit is used up", quotaRouteS: t => `Back at ${t}. Meanwhile, navigate with Google Maps or Apple Maps, and reports on the map work as usual.`,
+    quotaRouteSub: "Navigate with your maps app",
+    quotaSearchT: "Today's free search limit is used up", quotaSearchS: t => `Back at ${t}. Tap the map to drop a pin as your destination instead.`,
+    quotaSearchPlaceT: "Today's free search limit is used up", quotaSearchPlaceS: t => `Back at ${t}. Move the map to place the pin instead.`,
     noDrinkT: "Don't drink and drive", noDrinkR: "Thanks for reporting. Checkpoints help prevent drink-driving crashes.", noDrinkS: "If you've been drinking, let someone else drive or take a ride home. Checkpoints keep everyone safe.", secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
     lastL: "Last seen", reportsL: "Reports merged", timesN: n => `${n}`, distL: "Away",
     openG: "Open Google Maps", openA: "Open Apple Maps", routeTitle: "Route",
@@ -1467,6 +1477,7 @@ function plSearchInput() {
     const seq = ++plSeq, c = placeMap ? [placeMap.getCenter().lat, placeMap.getCenter().lng] : (userLoc || DEFAULT_LOC);
     const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&lat=${c[0]}&lng=${c[1]}&lang=${lang}`).then(x => x.json()).catch(() => ({}));
     if (seq !== plSeq) return;
+    if (r.error === "quota") { quotaState.search = false; quotaState.reset_at = r.reset_at; $("plSug").innerHTML = `<div class="sg-quota">${quotaNoteHtml("searchPlace")}</div>`; $("plSug").classList.add("open"); return; }
     plSugs = r.results || [];
     $("plSug").innerHTML = plSugs.length ? plSugs.map((x, i) => `<div class="sg" onmousedown="event.preventDefault()" onclick="plPick(${i})"><div class="sg-pin">${PIN_SVG}</div>
       <div class="sg-txt"><div class="sg-name">${esc(x.name)}</div>${x.address ? `<div class="sg-addr">${esc(x.address)}</div>` : ""}</div></div>`).join("") : `<div class="sg-empty">${t("noResults")}</div>`;
@@ -1696,7 +1707,7 @@ function fitRouteView(selOnly) {
     : { paddingTopLeft: [30, 140], paddingBottomRight: [30, $("panel").offsetHeight + 40] });
 }
 function renderRouteEmpty() {
-  $("routeSummary").innerHTML = `<div class="p-head"><div><h2>${t("routeTitle")}</h2><div class="p-sub">${t("routeHint")}</div></div>${recLegendHtml()}</div>${catSegHtml()}`;
+  $("routeSummary").innerHTML = `<div class="p-head"><div><h2>${t("routeTitle")}</h2><div class="p-sub">${t("routeHint")}</div></div>${recLegendHtml()}</div>${quotaState.routes ? "" : quotaNoteHtml("route")}${catSegHtml()}`;
 }
 
 // Drag the grabber: up = expand, down = shrink; tap toggles peek/full.
@@ -1883,6 +1894,32 @@ function appleNavUrl(dest, wps, route, orig) {
   return u;
 }
 
+/* ---------- TomTom free daily quota ----------
+   Route planning and place search use TomTom's free tier (a daily request limit). When it runs out,
+   the server answers 429 {error:"quota", reset_at}. Reports, the map and opening places in
+   Google/Apple Maps keep working. */
+let quotaState = { routes: true, search: true, reset_at: null };
+async function loadQuota() {
+  try { const js = await fetch("/api/quota").then(r => r.json()); quotaState = js; } catch (e) {}
+  if (panelView === "route" && !routeData.length) renderRouteEmpty();
+}
+const resetTime = ts => ts ? new Date(ts * 1000).toLocaleTimeString(lang === "th" ? "th-TH" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" }) : "07:00";
+function quotaNoteHtml(kind) {
+  return `<div class="safe-note quota"><i>${ICON_CLOCK}</i><div><b>${t({ search: "quotaSearchT", searchPlace: "quotaSearchPlaceT" }[kind] || "quotaRouteT")}</b><span>${t({ search: "quotaSearchS", searchPlace: "quotaSearchPlaceS" }[kind] || "quotaRouteS", resetTime(quotaState.reset_at))}</span></div></div>`;
+}
+const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+// Route limit reached: still let the user navigate to the chosen destination in Google/Apple Maps.
+function showRouteQuota() {
+  const o = tripOrig ? [tripOrig.lat, tripOrig.lng] : null, d = [tripDest.lat, tripDest.lng];
+  routeData = []; routeLines.clearLayers(); $("routeNav").innerHTML = ""; syncRouteNav();
+  $("routeSummary").innerHTML = `<div class="rt-peek"><div class="p-head"><div><h2>${esc(tripDest.name || t("pinned"))}</h2><div class="p-sub">${t("quotaRouteSub")}</div></div>
+      <button class="ibtn" onclick="closeRoute()" aria-label="${t("closeRoute")}">✕</button></div>
+    ${quotaNoteHtml("route")}
+    <div class="nav-pair" style="margin-top:10px">${navPair(googleNavUrl(d, [], null, o), appleNavUrl(d, [], null, o), "route")}</div></div>`;
+  showView("route"); setPanel("collapsed");
+  routeMap.setView(d, Math.max(routeMap.getZoom(), 14));
+}
+
 /* ---------- trip search: start (A) + destination (B), Google-Maps-style ----------
    tripOrig null = the user's live location; any other value is a chosen place, so users can
    preview trips from somewhere they aren't yet. Autocomplete via /api/search for either field. */
@@ -1896,6 +1933,7 @@ const clearEl = f => $(f === "orig" ? "origClear" : "clearBtn");
 async function searchPlaces(q, final = false) {
   const c = (tripOrig && activeField === "dest") ? [tripOrig.lat, tripOrig.lng] : (userLoc || DEFAULT_LOC);
   const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&lat=${c[0]}&lng=${c[1]}&lang=${lang}${final ? "&final=1" : ""}`);
+  if (res.status === 429) { const js = await res.json().catch(() => ({})); quotaState.search = false; quotaState.reset_at = js.reset_at || quotaState.reset_at; return []; }
   return res.ok ? (await res.json()).results || [] : [];
 }
 function renderSuggest(q, submitted = false) {
@@ -1906,6 +1944,10 @@ function renderSuggest(q, submitted = false) {
     const rows = meRow + savedRowsHtml("");
     if (rows) { el.innerHTML = rows; el.classList.add("open"); } else el.classList.remove("open");
     return;
+  }
+  if (!quotaState.search && !suggestions.length) {
+    el.innerHTML = meRow + savedRowsHtml(q) + `<div class="sg-quota">${quotaNoteHtml("search")}</div>`;
+    el.classList.add("open"); return;
   }
   el.innerHTML = meRow + savedRowsHtml(q) + (suggestions.length
     ? suggestions.map((r, i) => `<div class="sg" onmousedown="event.preventDefault()" onclick="pickPlace(${i})">
@@ -1926,6 +1968,7 @@ function onSearchInput(f) {
   clearEl(f).style.display = q ? "block" : "none";
   clearTimeout(suggestTimer);
   if (q.length < 2) { suggestions = []; renderSuggest(""); return; }
+  if (!quotaState.search && quotaState.reset_at && Date.now() / 1000 < quotaState.reset_at) { suggestions = []; renderSuggest(q); return; }
   suggestTimer = setTimeout(async () => {
     const seq = ++suggestSeq;
     const res = await searchPlaces(q).catch(() => []);
@@ -1990,6 +2033,11 @@ function swapTrip() {
 async function fetchRoutes(o, dest) {
   const q = `olat=${o[0]}&olng=${o[1]}&dlat=${dest.lat}&dlng=${dest.lng}`;
   const res = await fetch(`/api/routes?${q}`);
+  if (res.status === 429) {
+    const js = await res.json().catch(() => ({}));
+    quotaState.routes = false; quotaState.reset_at = js.reset_at || quotaState.reset_at;
+    throw new Error("quota");
+  }
   if (!res.ok) throw new Error("routing");
   return await res.json();
 }
@@ -2001,7 +2049,7 @@ async function buildRoute() {
   toast(t("calcRoute"));
   let raw;
   try { const js = await fetchRoutes(o, destLatLng); raw = js.routes || []; routeTraffic = !!js.traffic; }
-  catch { return toast(t("routeErr")); }
+  catch (e) { return e.message === "quota" ? showRouteQuota() : toast(t("routeErr")); }
   if (!raw.length) return toast(t("noRoute"));
 
   // Routes come from the engine in its own order (by travel time). We annotate each
@@ -2485,7 +2533,7 @@ function switchTab(name) {
   selectedId = null;
   if (name === "map") { showView("near"); setPanel("collapsed"); }
   if (name === "route") {
-    showView("route");
+    showView("route"); loadQuota();
     if (!routeData.length && !tripDest) showRoutePrompt();
     if (routeData.length) { renderRouteSummary(); setPanel("collapsed"); } else { renderRouteEmpty(); setPanel("collapsed"); }
   }
@@ -2652,6 +2700,7 @@ applyTheme(document.documentElement.dataset.theme || "light");
 applyLang();
 locate();
 loadCheckpoints();
+loadQuota();
 setInterval(loadCheckpoints, 60000);
 </script>
 </body>

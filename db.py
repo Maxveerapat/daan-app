@@ -131,6 +131,13 @@ MIGRATIONS = [
         created_at BIGINT NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_submission_log_created ON submission_log (created_at)",
+    # 15: paid-API call counter per UTC day (TomTom free tier is a daily quota)
+    """CREATE TABLE IF NOT EXISTS api_usage (
+        day TEXT NOT NULL,
+        api TEXT NOT NULL,
+        calls INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, api)
+    )""",
 ]
 
 

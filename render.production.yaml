@@ -1,0 +1,36 @@
+# Production setup (Dec 2026): web service + Postgres on Render, both in Singapore (closest region to Thailand).
+# Web: Starter (always on, no spin-down). Database: Basic-256mb (always on, daily backups with point-in-time recovery).
+# Render can't move an existing service to another region: create this as a NEW Blueprint with
+# Blueprint path = render.production.yaml (see HANDOFF.md §0d). Paid: about $7 + $6 per month.
+services:
+  - type: web
+    name: daan-app
+    runtime: python
+    region: singapore
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DATABASE_URL   # wired automatically to the Render Postgres database below
+        fromDatabase:
+          name: glubdd-db
+          property: connectionString
+      - key: REPORT_PHOTO   # 1 = require a live photo when reporting (on-device check); 0/unset = off
+        value: "0"
+      - key: STATS_TOKEN    # secret for /stats?token=... (analytics dashboard + complaint review)
+        sync: false
+      - key: TOMTOM_KEY     # TomTom key: the only routing + place-search provider (live traffic)
+        sync: false
+      - key: TOMTOM_DAILY_LIMIT   # stop at this many TomTom calls per UTC day (free tier = 2,500)
+        value: "2400"
+      - key: GOOGLE_MAPS_KEY   # optional; empty = OpenFreeMap base map (recommended, free)
+        sync: false
+
+databases:
+  - name: glubdd-db
+    region: singapore
+    plan: basic-256mb
+    postgresMajorVersion: "16"

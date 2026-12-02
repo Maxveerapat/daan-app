@@ -90,6 +90,21 @@ were `cp`'d over. **When you run it yourself from a normal terminal, this doesn'
   (like the original "ด่าน" app); the map, routing and route counts are the paid features.
   Not built yet — no auth/payments exist. Gate should be server-enforced when added.
 
+## 0d. Production stack and TomTom-only routing (Dec 2026)
+- **Routing and place search use TomTom only.** OpenRouteService, the public OSRM server, Photon and Nominatim were removed
+  (their free tiers don't allow production/commercial use). Report pins are no longer snapped to the carriageway (that used OSRM).
+- **Daily quota:** TomTom's free tier is 2,500 non-tile calls per UTC day. Every call is counted in `api_usage`; the app stops at
+  `TOMTOM_DAILY_LIMIT` (default 2,400). Searches stop 400 calls earlier (`TOMTOM_SEARCH_RESERVE`) so route requests keep some.
+  A route request = 2 calls (with / without tolls). Repeat searches (24 h) and repeat routes (5 min) are cached in memory.
+  Over the limit: `/api/routes` and `/api/search` return 429 `{error:"quota", reset_at}`; the app shows a notice with the reset
+  time (07:00 Bangkok) and Google / Apple Maps buttons to the chosen destination. Map, reports and "open in maps" keep working.
+  `/api/quota` and `/api/health` show today's usage.
+- **Recommended production setup:** `render.production.yaml` = Render web service (Starter, $7/mo, always on) + Render Postgres
+  (Basic-256mb, $6/mo, daily backups with point-in-time recovery), both in **Singapore**. Steps: create a new Blueprint from
+  this repo with path `render.production.yaml`; set STATS_TOKEN and TOMTOM_KEY; copy data from Neon with
+  `pg_dump --no-owner --no-acl "$NEON_URL" | psql "$RENDER_DB_EXTERNAL_URL"`; check `/api/health`; then delete the old service
+  (or point a custom domain at the new one). The existing `render.yaml` stays on the free plan until then.
+
 ## 0c. Legal compliance (Thailand, Nov 2026)
 - **Privacy notice** `/privacy` and **terms** `/terms` (Thai + English, `templates/legal.html`). Contact glubDD.admin@gmail.com.
   First visit shows a notice bar (`#legalBar`); bump `LEGAL_VER` in index.html and `LEGAL_UPDATED` in app.py when either page changes materially.

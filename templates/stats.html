@@ -113,7 +113,9 @@
     <div class="q" style="margin:8px 0 6px">One report per line (paste from Google Sheets works). Columns: <b>lat, lng, type, place name, when, source, direction°</b> (last three optional). <b>when</b> = minutes ago (e.g. 20) or the Bangkok time it was seen (e.g. 19:45); up to 12 h back.<br>
       Types: general · motorbike · alcohol · truck · black_smoke · accident · roadwork · flood · blocked. Direction: 0 = north, 90 = east, 180 = south, 270 = west.</div>
     <textarea id="bulkIn" rows="6" style="width:100%;font:13px ui-monospace,monospace;background:var(--card-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px" placeholder="13.7563, 100.5018, alcohol, ถ.ราชดำเนินกลาง, 20, เพจ FB ด่านกรุงเทพ, 90"></textarea>
-    <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" onclick="bulkAdd()">Add reports</button><span class="q" id="bulkOut"></span></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+      <label class="btn" style="cursor:pointer">Upload file (.csv / .xlsx)<input type="file" id="bulkFile" accept=".csv,.tsv,.txt,.xlsx,.xls" style="display:none" onchange="bulkFile(this.files[0]); this.value=''"></label>
+      <button class="btn" onclick="bulkAdd()">Add reports</button><span class="q" id="bulkOut"></span></div>
   </details>
 
   <div class="kpis" id="kpis"></div>
@@ -427,10 +429,33 @@ async function resolveFlag(id, action) {
 loadFlags();
 
 /* ---------- bulk add from verified sources ---------- */
+/* Upload: read a CSV/TSV (UTF-8, or Thai Windows-874 from older Excel) or an Excel sheet into the box,
+   so you can check it, then press Add reports. A header row starting with "lat" is ignored. */
+async function bulkFile(f) {
+  if (!f) return;
+  const out = document.getElementById("bulkOut");
+  let text = "";
+  try {
+    if (/\.xlsx?$/i.test(f.name)) {
+      if (!window.XLSX) await new Promise((ok, no) => { const sc = document.createElement("script");
+        sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      const wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+      text = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { blankrows: false });
+    } else {
+      const buf = await f.arrayBuffer();
+      text = new TextDecoder("utf-8").decode(buf);
+      if (text.includes("\uFFFD")) text = new TextDecoder("windows-874").decode(buf);
+      text = text.replace(/^\uFEFF/, "");
+    }
+  } catch (e) { out.textContent = "Couldn't read " + f.name; return; }
+  const lines = text.split(/\r?\n/).map(l => l.replace(/,+\s*$/, "").trim()).filter(l => l && !/^lat\b/i.test(l));
+  document.getElementById("bulkIn").value = lines.join("\n");
+  out.textContent = `${lines.length} rows loaded from ${f.name}. Check them, then press Add reports.`;
+}
 async function bulkAdd() {
   const lines = document.getElementById("bulkIn").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const reports = lines.filter(l => !/^lat\b/i.test(l)).map(l => {
-    const c = (l.includes("\t") ? l.split("\t") : l.split(",")).map(x => x.trim());
+    const c = (l.includes("\t") ? l.split("\t") : l.split(",")).map(x => x.trim().replace(/^"(.*)"$/, "$1"));
     return { lat: c[0], lng: c[1], type: c[2], label: c[3], minutes_ago: c[4] || 0, source_name: c[5] || "", heading: c[6] ?? "" };
   });
   if (!reports.length) return;

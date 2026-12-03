@@ -60,27 +60,30 @@ district). Rules learned:
 
 ## 5. Write the import file
 
-`imports/<YYYY-MM-DD>-<area>-<source>.csv`, one row per report, comma-separated, no commas inside fields:
+`imports/<YYYY-MM-DD>-<area>-<source>.csv`, written as **UTF-8 with BOM** (`encoding="utf-8-sig"`) so
+Excel shows Thai correctly, with a header row:
 
 ```
-lat, lng, type, place label (short Thai), HH:MM seen, source label, direction° (optional)
-13.67318, 100.60674, motorbike, แยกบางนา, 14:54, ผู้ขับขี่รายงาน (แหล่งภายนอก)
+lat,lng,type,place,when,source,direction
+13.67318,100.60674,motorbike,แยกบางนา,14:54,ผู้ขับขี่รายงาน (แหล่งภายนอก),
 ```
 
-- Label: short Thai place name users recognise (≤ 80 chars), no chatter.
+- Label: short Thai place name users recognise (≤ 80 chars), no chatter, no commas.
 - Source label is shown publicly. Use `ผู้ขับขี่รายงาน (แหล่งภายนอก)` for other apps/groups — don't
   name another app or quote people.
-- `when` as the Bangkok clock time keeps the real age even if the owner pastes it later.
+- `when` as the Bangkok clock time keeps the real age even if the owner uploads it later.
+- Same spot reported several times: rows within 3 h of each other merge as confirmations; older
+  repeats would make a second pin, so collapse them into one row at the latest time.
 
 ## 6. Hand over
 
-Commit the CSV, then tell the owner:
-1. Kept N, dropped M (table of dropped rows + reason, and "needs a better location" rows they can fix).
-2. To import: open `https://glubdd.com/stats?token=…` → **Add reports from sources** → paste the
-   file content → Add reports. Or, if they give the token in their own shell:
-   `STATS_TOKEN=… python3 scripts/post_reports.py imports/<file>.csv`.
+Commit the CSV, send it to the owner, and tell them:
+1. Kept N of M entries, with a table of dropped ones + reason (they can send a Google Maps link to add one).
+2. To import: `https://glubdd.com/stats?token=…` → **Add reports from sources** → **Upload file
+   (.csv / .xlsx)** → check the rows → **Add reports**. (Excel edits are fine; save as .xlsx or CSV UTF-8.)
+   Or in their own shell: `STATS_TOKEN=… python3 scripts/post_reports.py imports/<file>.csv`.
    Never ask the owner to paste the token into chat.
-3. Remind them it's time-sensitive: rows older than 12 h are hidden.
+3. It's time-sensitive: rows older than 12 h are hidden.
 
 ## Legal note (keep in mind, mention once if relevant)
 

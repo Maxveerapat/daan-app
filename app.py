@@ -447,11 +447,12 @@ def terms_page():
 @app.route("/manifest.webmanifest")
 def manifest():
     return app.response_class(json.dumps({
-        "id": "/", "name": "glubDD", "short_name": "glubDD", "start_url": "/", "scope": "/", "display": "standalone",
+        "id": "/", "name": "GlubDD", "short_name": "GlubDD", "start_url": "/", "scope": "/", "display": "standalone",
         "description": "แผนที่จุดตรวจและเหตุบนถนน จากผู้ใช้ — Road checkpoints and incidents shared by drivers",
-        "background_color": "#111214", "theme_color": "#111214", "lang": "th",
+        "background_color": "#131313", "theme_color": "#131313", "lang": "th",
         "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                  {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"}],
+                  {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                  {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
     }), mimetype="application/manifest+json")
 
 

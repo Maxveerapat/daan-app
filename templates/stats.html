@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>glubDD analytics</title>
-<link rel="icon" type="image/png" href="/static/favicon-32.png?v=2">
+<title>GlubDD analytics</title>
+<link rel="icon" type="image/png" href="/static/favicon-32.png?v=3">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -20,7 +20,7 @@
   body { font-family: "Google Sans", -apple-system, Roboto, sans-serif; background: var(--bg); color: var(--text); }
   .wrap { max-width: 1280px; margin: 0 auto; padding: 16px 16px 48px; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; justify-content: space-between; position: sticky; top: 0; z-index: 900; background: var(--bg); padding: 8px 0 12px; }
-  .brand { display: flex; align-items: center; gap: 12px; } .brand img { height: 30px; }
+  .brand { display: flex; align-items: center; gap: 12px; } .brand img { height: 26px; }
   h1 { font-size: 19px; font-weight: 700; } .gen { color: var(--muted); font-size: 12.5px; }
   .ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
@@ -90,7 +90,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><img src="/static/logo.png?v=2" alt="glubDD">
+    <div class="brand"><img src="/static/logo.png?v=3" alt="GlubDD">
       <div><h1>Analytics</h1><div class="gen">Updated {{ data.generated }} Bangkok · last {{ data.days }} days vs previous {{ data.days }}</div></div></div>
     <div class="ctl">
       <div class="seg">{% for d in [7, 30, 90, 365] %}<a href="?token={{ token }}&days={{ d }}" class="{{ 'on' if data.days == d else '' }}">{{ d }}d</a>{% endfor %}</div>
@@ -169,7 +169,7 @@ const METRICS = {
     series: [["contrib", "Contribution %", "s1"]], prev: "contrib" },
   routes: { label: "Route searches", q: "Demand for route planning — key paid-plan signal", type: "bar",
     series: [["routes", "Route searches", "s1"]], prev: "routes" },
-  nav: { label: "Nav hand-offs", q: "Opened Google / Apple Maps from glubDD", type: "bar",
+  nav: { label: "Nav hand-offs", q: "Opened Google / Apple Maps from GlubDD", type: "bar",
     series: [["nav", "Opened in nav app", "s1"]], prev: "nav" },
 };
 let metric = "visitors", hidden = new Set(), showPrev = true, selected = null;

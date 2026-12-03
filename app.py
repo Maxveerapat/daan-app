@@ -731,6 +731,78 @@ def admin_bulk_reports():
     return jsonify({"results": out})
 
 
+# ---------- traffic incidents from TomTom (owner-triggered import) ----------
+# TomTom Traffic "Incident Details" (same key and daily quota as routing). Only incident kinds we
+# show are imported; jams and weather are skipped. iconCategory → our type.
+TOMTOM_INCIDENTS_URL = "https://api.tomtom.com/traffic/services/5/incidentDetails"
+TOMTOM_INCIDENT_TYPES = {1: "accident", 8: "blocked", 9: "roadwork", 11: "flood"}
+BKK_BBOX = (100.30, 13.49, 100.95, 14.05)   # Greater Bangkok (TomTom max bbox area 10,000 km²)
+
+
+def _tomtom_incidents(bbox):
+    fields = "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,startTime,from,to,roadNumbers,events{description}}}}"
+    params = {"key": TOMTOM_KEY, "bbox": ",".join(f"{v:.5f}" for v in bbox), "fields": fields,
+              "language": "th-TH", "timeValidityFilter": "present",
+              "categoryFilter": ",".join(str(k) for k in TOMTOM_INCIDENT_TYPES)}
+    return _http_json(TOMTOM_INCIDENTS_URL + "?" + urllib.parse.urlencode(params)).get("incidents", [])
+
+
+@app.route("/api/admin/import/tomtom-incidents", methods=["POST"])
+def admin_import_tomtom_incidents():
+    """Import current TomTom incidents in a bbox (default Greater Bangkok) as team reports.
+    Each incident is imported at most once per Bangkok day. ?dry=1 previews without saving."""
+    if not _admin_allowed():
+        return jsonify({"error": "forbidden"}), 403
+    if not TOMTOM_KEY:
+        return jsonify({"error": "TOMTOM_KEY not set"}), 503
+    try:
+        bbox = tuple(float(x) for x in request.args["bbox"].split(",")) if request.args.get("bbox") else BKK_BBOX
+        assert len(bbox) == 4 and bbox[0] < bbox[2] and bbox[1] < bbox[3]
+    except (ValueError, AssertionError):
+        return jsonify({"error": "bbox must be minLng,minLat,maxLng,maxLat"}), 400
+    dry = request.args.get("dry") in ("1", "true")
+    try:
+        take_tomtom(1)
+    except QuotaExceeded:
+        return _quota_response()
+    try:
+        incidents = _tomtom_incidents(bbox)
+    except NET_ERRORS as e:
+        app.logger.warning("TomTom incidents failed: %s", e)
+        return jsonify({"error": "tomtom", "detail": str(e)[:200]}), 502
+    db = get_db()
+    day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + TZ_OFFSET))
+    out = {"found": len(incidents), "added": 0, "merged": 0, "already": 0, "skipped": 0, "items": []}
+    for inc in incidents:
+        pr, geo = inc.get("properties") or {}, inc.get("geometry") or {}
+        typ = TOMTOM_INCIDENT_TYPES.get(pr.get("iconCategory"))
+        coords = geo.get("coordinates") or []
+        if geo.get("type") == "LineString" and coords:
+            coords = coords[len(coords) // 2]
+        try:
+            lng, lat = float(coords[0]), float(coords[1])
+        except (TypeError, ValueError, IndexError):
+            typ = None
+        if not typ or not (5 <= lat <= 21 and 97 <= lng <= 106):
+            out["skipped"] += 1; continue
+        desc = ((pr.get("events") or [{}])[0].get("description") or "").strip()
+        road = (pr.get("from") or "").strip()
+        label = (" · ".join(x for x in (road, desc) if x) or "ไม่ระบุตำแหน่ง")[:80]
+        ext = f"tomtom:{pr.get('id')}:{day}"
+        item = {"type": typ, "lat": round(lat, 5), "lng": round(lng, 5), "label": label}
+        if db.scalar("SELECT COUNT(*) FROM imports WHERE ext_id = ?", (ext,)):
+            out["already"] += 1; continue
+        if not dry:
+            rid, merged = _save_report(db, lat, lng, label, typ, None, int(time.time()), "admin", "TomTom Traffic")
+            db.execute("INSERT INTO imports (ext_id, report_id, created_at) VALUES (?,?,?)", (ext, rid, int(time.time())))
+            out["merged" if merged else "added"] += 1
+            item["id"] = rid
+        out["items"].append(item)
+    db.commit()
+    out["dry"] = dry
+    return jsonify(out)
+
+
 @app.route("/api/checkpoints/<int:cid>/flip", methods=["POST"])
 def flip_side(cid):
     """'Wrong side' fix: reverse the report's direction, then merge it into a matching report on

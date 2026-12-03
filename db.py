@@ -138,6 +138,12 @@ MIGRATIONS = [
         calls INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (day, api)
     )""",
+    # 16: outside items already imported (e.g. a TomTom incident id per Bangkok day), so re-runs don't double-count
+    """CREATE TABLE IF NOT EXISTS imports (
+        ext_id TEXT PRIMARY KEY,
+        report_id BIGINT,
+        created_at BIGINT NOT NULL
+    )""",
 ]
 
 

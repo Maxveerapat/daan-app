@@ -4,7 +4,7 @@
 # Blueprint path = render.production.yaml (see HANDOFF.md §0d). Paid: about $7 + $6 per month.
 services:
   - type: web
-    name: daan-app
+    name: glubdd
     runtime: python
     region: singapore
     plan: starter

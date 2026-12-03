@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from flask import Flask, g, jsonify, render_template, request
+from flask import Flask, g, jsonify, redirect, render_template, request
 
 import db as dbmod
 
@@ -81,6 +81,16 @@ SEARCH_RESERVE = int(os.environ.get("TOMTOM_SEARCH_RESERVE", "400"))
 
 
 app = Flask(__name__, instance_path=str(APP_DIR / "instance"))
+
+# After moving hosts, set REDIRECT_TO on the OLD service (e.g. https://glubdd.onrender.com) so every
+# old link, home-screen shortcut and shared report keeps working.
+REDIRECT_TO = os.environ.get("REDIRECT_TO", "").strip().rstrip("/")
+
+
+@app.before_request
+def _moved():
+    if REDIRECT_TO:
+        return redirect(REDIRECT_TO + request.full_path.rstrip("?"), code=301)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 

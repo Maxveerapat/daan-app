@@ -76,8 +76,10 @@
   .heat { display: grid; grid-template-columns: 32px repeat(24, 1fr); gap: 2px; font-size: 10.5px; color: var(--muted); }
   .heat .c { aspect-ratio: 1; border-radius: 3px; }
   .heat .hl { display: flex; align-items: center; } .heat .hc { text-align: center; }
-  #map { height: 300px; border-radius: 12px; }
-  #map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) saturate(.35); }
+  #map, #vmap { height: 300px; border-radius: 12px; }
+  #vmap { height: 360px; }
+  .area-list { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  #map .leaflet-tile-pane, #vmap .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) saturate(.35); }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th, td { padding: 7px 8px; text-align: right; white-space: nowrap; } th:first-child, td:first-child { text-align: left; }
   th { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); }
@@ -143,6 +145,8 @@
     <div class="card"><div class="card-h"><div><h3>Report coverage</h3><div class="q">Blue = checkpoints · orange = incidents · size = number of reports</div></div></div><div id="map"></div></div>
     <div class="card"><div class="card-h"><div><h3>Retention</h3><div class="q">% of each week's new visitors who came back</div></div></div><div class="scroll"><table id="ret"></table></div></div>
   </div>
+
+  <div class="card" style="margin-top:12px"><div class="card-h"><div><h3>Where visitors are</h3><div class="q">Rough area (~11 km) of devices that allowed location, at most once a day each · size = unique visitors in the period</div></div></div><div id="vmap"></div><div class="area-list" id="areaNote"></div></div>
 
   <p class="note">First-party, anonymous: one random ID per browser, no personal data. "Unique" = distinct browsers. Deltas compare with the previous period of the same length.
     Tag shared links with <code>?utm_source=line</code> (facebook, tiktok…) to see campaigns under Traffic sources.</p>
@@ -311,6 +315,18 @@ hbar("cFeat", D.features.map(([k, n, u]) => [nm(k), n, `${fmt(u)} unique users`]
     L.circleMarker([+a, +b], { radius: 4 + Math.min(10, Math.sqrt(n) * 2), color: "#0F1012", weight: 1.5, fillColor: c === "incident" ? C.s2 : C.s1, fillOpacity: .9 })
       .bindTooltip(`${n} ${c} report${n > 1 ? "s" : ""}`).addTo(map); });
   if (pts.length) map.fitBounds(pts.map(([k]) => k.split(",").slice(0, 2).map(Number)), { padding: [20, 20], maxZoom: 14 });
+})();
+
+(function visitorAreas() {
+  const A = D.areas || [];
+  const map = L.map("vmap", { scrollWheelZoom: false }).setView([13.0, 101.0], 5);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OpenStreetMap" }).addTo(map);
+  const max = Math.max(1, ...A.map(x => x[2]));
+  A.forEach(([a, b, n]) => L.circleMarker([a, b], { radius: 5 + 16 * Math.sqrt(n / max), color: "#0F1012", weight: 1.5, fillColor: C.s1, fillOpacity: .75 })
+    .bindTooltip(`${n} visitor${n > 1 ? "s" : ""} around here`).addTo(map));
+  if (A.length) map.fitBounds(A.map(x => [x[0], x[1]]), { padding: [30, 30], maxZoom: 10 });
+  const total = A.reduce((s, x) => s + x[2], 0);
+  $("areaNote").textContent = A.length ? `${A.length} areas · ${total} visitors` : "No location data yet. It starts collecting from visitors who allow location.";
 })();
 
 renderMain();

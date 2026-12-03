@@ -227,7 +227,7 @@ TZ_OFFSET = 7 * 3600   # report days in Bangkok time
 
 
 EVENT_KINDS = {"tour_shown", "tour_done", "tour_skip", "place_save", "report_open", "route_search", "nav_google", "nav_apple", "detail_open", "share",
-               "install_shown", "install_click", "installed", "filter", "lang", "theme"}
+               "install_shown", "install_click", "installed", "filter", "lang", "theme", "area"}
 
 
 def log_event(db, kind, standalone=False, meta=None):
@@ -260,6 +260,14 @@ def event():
     meta = d.get("meta") if isinstance(d.get("meta"), dict) else None
     if meta:
         meta = {str(k)[:20]: (v if isinstance(v, (int, float, bool)) else str(v)[:60]) for k, v in list(meta.items())[:8]}
+    if kind == "area":  # rough visitor area: keep only lat/lng, re-rounded to 0.1° (~11 km)
+        try:
+            lat, lng = round(float(meta["lat"]), 1), round(float(meta["lng"]), 1)
+        except (TypeError, KeyError, ValueError):
+            return jsonify({"ok": False}), 400
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            return jsonify({"ok": False}), 400
+        meta = {"lat": lat, "lng": lng}
     db = get_db()
     log_event(db, kind, d.get("standalone", False), meta)
     db.commit()
@@ -313,6 +321,7 @@ def _stats(days, gran="day"):
     tot, ptot = empty(), empty()
     feat, feat_users = Counter(), defaultdict(set)
     hours, points, daily_users = Counter(), [], defaultdict(set)
+    areas = defaultdict(set)
 
     for r in rows:
         kind, dev, ts = r["kind"], r["device_id"], r["created_at"]
@@ -357,6 +366,8 @@ def _stats(days, gran="day"):
             feat[kind] += 1; feat_users[kind].add(dev)
             if kind == "visit":
                 daily_users[local(ts).strftime("%Y-%m-%d")].add(dev)
+            if kind == "area" and "lat" in m:
+                areas[(m["lat"], m["lng"])].add(dev)
             if kind == "report":
                 lt = local(ts); hours[(lt.weekday(), lt.hour)] += 1
                 if "lat" in m and len(points) < 3000:
@@ -418,6 +429,7 @@ def _stats(days, gran="day"):
         "timeline": timeline, "prev_timeline": prev_tl,
         "features": sorted([[f, feat[f], len(feat_users[f])] for f in FEATS if feat[f]], key=lambda x: -x[1]),
         "hours": [[w, h, n] for (w, h), n in hours.items()], "points": points, "retention": retention,
+        "areas": sorted([[a, b, len(d)] for (a, b), d in areas.items()], key=lambda x: -x[2])[:2000],
     }
 
 
@@ -455,7 +467,7 @@ def _stats_args():
     return days, gran if gran in ("day", "week", "month") else "day"
 
 
-LEGAL_UPDATED = "2026-11-30"
+LEGAL_UPDATED = "2026-12-03"
 CONTACT_EMAIL = "glubDD.admin@gmail.com"
 
 

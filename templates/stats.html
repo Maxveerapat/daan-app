@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GlubDD analytics</title>
-<link rel="icon" type="image/png" href="/static/favicon-32.png?v=3">
+<link rel="icon" type="image/png" href="/static/favicon-32.png?v=5">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -93,7 +93,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><img src="/static/logo.png?v=4" alt="GlubDD">
+    <div class="brand"><img src="/static/logo-full.svg?v=5" alt="GlubDD">
       <div><h1>Analytics</h1><div class="gen">Updated {{ data.generated }} Bangkok · last {{ data.days }} days vs previous {{ data.days }}</div></div></div>
     <div class="ctl">
       <div class="seg">{% for d in [7, 30, 90, 365] %}<a href="?token={{ token|urlencode }}&days={{ d }}" class="{{ 'on' if data.days == d else '' }}">{{ d }}d</a>{% endfor %}</div>

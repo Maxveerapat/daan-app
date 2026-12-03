@@ -104,7 +104,7 @@ were `cp`'d over. **When you run it yourself from a normal terminal, this doesn'
   `source='admin'` and shown as "added by the GlubDD team from a checked source". Tap the Admin badge in the report sheet to leave.
 - **Bulk add:** /stats → "Add reports from sources": one line per report `lat, lng, type, place, minutes ago, source, direction°`
   (`POST /api/admin/reports`). Same merge rules as user reports.
-- **Tutorial:** 3 slides on first visit (`gd-tour`), skippable, swipeable. Location is requested only after it closes;
+- **Tutorial:** 5-step guided tour (spotlight + tooltip on the real controls) on first visit (`gd-tour`=2), skippable. Location is requested only after it closes;
   the privacy notice bar shows right after it. Events: tour_shown / tour_done / tour_skip.
 
 ## 0d. Production stack and TomTom-only routing (Dec 2026)

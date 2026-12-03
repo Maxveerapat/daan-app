@@ -270,24 +270,20 @@
   .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
   .admin-grid label span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
   .dt-src { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-  /* first-run tutorial */
-  #tour { position: fixed; inset: 0; z-index: 3500; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); }
-  #tour.on { display: flex; }
-  .tr-card { position: relative; width: 100%; max-width: 480px; background: var(--sheet); border-radius: 30px 30px 0 0; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); overflow: hidden; }
-  @media (min-width: 700px) { #tour { align-items: center; } .tr-card { border-radius: 30px; } }
-  .tr-skip { position: absolute; top: 14px; right: 14px; z-index: 2; border: none; background: var(--s1); color: var(--muted); font: 600 13.5px inherit; font-family: inherit; padding: 8px 14px; border-radius: 999px; }
-  .tr-track { display: flex; transition: transform .3s cubic-bezier(.32,.72,0,1); }
-  .tr-slide { flex: 0 0 100%; text-align: center; padding: 26px 6px 6px; }
-  .tr-art { width: 112px; height: 112px; margin: 0 auto 16px; border-radius: 32px; background: var(--s1); display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .tr-art span { display: inline-flex; width: 40px; height: 40px; } .tr-art span svg { width: 100%; height: 100%; }
-  .tr-art .c-cp { color: var(--cp-ic); } .tr-art .c-inc { color: var(--inc-ic); } .tr-art .c-b { color: var(--blue-t); }
-  .tr-slide h2 { font-size: 21px; font-weight: 700; margin: 0 0 6px; }
-  .tr-slide p { font-size: 14.5px; color: var(--muted); line-height: 1.55; margin: 0 auto; max-width: 340px; }
-  .tr-legal { font-size: 12.5px !important; margin-top: 10px !important; } .tr-legal a { color: var(--blue); font-weight: 600; text-decoration: none; }
-  .tr-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
-  .tr-dots { display: flex; gap: 6px; } .tr-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); transition: width .2s; }
-  .tr-dots i.on { width: 20px; border-radius: 4px; background: var(--blue); }
-  .tr-next { border: none; background: var(--blue); color: #fff; font: 700 15px inherit; font-family: inherit; height: 46px; padding: 0 24px; border-radius: 999px; }
+  /* first-run guided tour: spotlight on the real control + tooltip pointing at it */
+  #coach { position: fixed; inset: 0; z-index: 3500; display: none; }
+  #coach.on { display: block; }
+  .co-hole { position: fixed; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(8,10,16,.66); transition: all .3s cubic-bezier(.32,.72,0,1); pointer-events: none; }
+  .co-hole::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid var(--blue); animation: coPulse 1.6s ease-out infinite; }
+  @keyframes coPulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
+  .co-tip { position: fixed; background: var(--sheet); color: var(--text); border-radius: 18px; padding: 14px 16px 12px; box-shadow: 0 12px 36px rgba(0,0,0,.4); transition: top .3s, left .3s; }
+  .co-arrow { position: absolute; width: 16px; height: 16px; background: var(--sheet); transform: rotate(45deg); border-radius: 3px; }
+  .co-step { font-size: 12px; font-weight: 700; color: var(--blue-t); margin-bottom: 2px; }
+  .co-tip h3 { font-size: 17px; font-weight: 700; margin: 0 0 4px; line-height: 1.3; }
+  .co-tip p { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0; }
+  .co-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .co-skip { border: none; background: none; color: var(--muted); font: 600 14px inherit; font-family: inherit; padding: 8px 4px; }
+  .co-next { border: none; background: var(--blue); color: #fff; font: 700 14.5px inherit; font-family: inherit; height: 40px; padding: 0 20px; border-radius: 999px; }
   .safe-note { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--s1); }
   .safe-note i { width: 20px; height: 20px; flex-shrink: 0; color: var(--blue); margin-top: 1px; }
   .safe-note i svg { width: 100%; height: 100%; }
@@ -824,11 +820,13 @@
     <button id="ibGo" data-i18n="installGo"></button><button id="ibX" aria-label="Close">✕</button></div>
   <div id="legalBar" role="dialog" aria-live="polite"><div class="lb-txt"><b data-i18n="lbT"></b><span id="lbBody"></span></div><button id="lbOk" data-i18n="lbOk"></button></div>
 </main>
-<div id="tour" role="dialog" aria-modal="true"><div class="tr-card">
-  <button class="tr-skip" onclick="endTour(false)" data-i18n="tourSkip"></button>
-  <div class="tr-track" id="trTrack"></div>
-  <div class="tr-foot"><div class="tr-dots" id="trDots"></div><button class="tr-next" id="trNext" onclick="tourNext()"></button></div>
-</div></div>
+<div id="coach" role="dialog" aria-modal="true" aria-live="polite">
+  <div class="co-hole" id="coHole"></div>
+  <div class="co-tip" id="coTip"><i class="co-arrow" id="coArrow"></i>
+    <div class="co-step" id="coStep"></div><h3 id="coT"></h3><p id="coP"></p>
+    <div class="co-foot"><button class="co-skip" onclick="endTour(false)" data-i18n="tourSkip"></button><button class="co-next" id="coNext" onclick="tourNext()"></button></div>
+  </div>
+</div>
 <div id="flagDlg" onclick="if(event.target===this)closeFlag()"><div class="fd">
   <h2 data-i18n="flagT"></h2><div class="fd-sub" data-i18n="flagSub"></div>
   <div id="fdOpts"></div>
@@ -861,49 +859,50 @@ const I18N = {
     incN: n => `เหตุ ${n} จุด`, tagCheckpoint: "ด่าน", tagIncident: "เหตุบนถนน",
     sideQ: "ด่านอยู่ฝั่งไหน?", sideSame: "ฝั่งเดียวกับฉัน", sideOpp: "ฝั่งตรงข้าม", setDir: "เปิดเข็มทิศ",
     dirUnknown: "เปิดเข็มทิศเพื่อระบุฝั่งถนน", heading: x => `มุ่งหน้าทิศ${x}`, dirL: "ทิศทาง",
-    wrongSide: "อยู่อีกฝั่งถนน", flipped: "เปลี่ยนฝั่งแล้ว",
+    wrongSide: "ด่านอยู่อีกฝั่งถนน", flipped: "ย้ายไปอีกฝั่งแล้ว",
     installT: "เพิ่ม GlubDD ไว้ที่หน้าจอโฮม", installGo: "ติดตั้ง", installGot: "เข้าใจแล้ว",
-    installIOS: x => `แตะ ${x} แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”`, installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "ฟรี เปิดได้เหมือนแอป",
-    plSearchPh: "ค้นหาสถานที่", savePlace: "บันทึกสถานที่", savedPlace: "สถานที่ที่บันทึกไว้", suggestions: "คำแนะนำ", save: "บันทึก", replace: "แทนที่ของเดิม",
+    installIOS: x => `แตะ ${x} แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”`, installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "ฟรี ใช้งานได้เหมือนแอป",
+    plSearchPh: "ค้นหาสถานที่", savePlace: "บันทึกสถานที่", savedPlace: "สถานที่ที่บันทึกไว้", suggestions: "ชื่อที่ใช้บ่อย", save: "บันทึก", replace: "แทนที่ของเดิม",
     yourPlaces: "สถานที่ของคุณ", placeNameL: "ตั้งชื่อสถานที่", placeLocal: "บันทึกไว้ในเครื่องนี้เท่านั้น เลื่อนแผนที่ให้หมุดตรงสถานที่",
     placeSaved: n => `บันทึก “${n}” แล้ว`,
-    tabNear: "แถวนี้", tabReport: "รายงาน", nearTitle: n => `${n} รายงานแถวนี้`, live: "สด",
+    tabNear: "แถวนี้", tabReport: "รายงาน", nearTitle: n => `แถวนี้มี ${n} รายงาน`, live: "สด",
     privacy: "นโยบายความเป็นส่วนตัว", terms: "ข้อกำหนดการใช้งาน", contact: "ติดต่อเรา",
-    lbT: "ข้อมูลของคุณกับ GlubDD", lbBody: (a, b) => `ใช้ตำแหน่งเพื่อแสดงแผนที่และรับรายงาน ไม่ต้องสมัครสมาชิก · ${a} · ${b}`, lbOk: "รับทราบ",
-    sheetLegal: (a, b) => `การส่งรายงานถือว่ายอมรับ${a} · ${b}`,
-    flagBtn: "แจ้งปัญหา", flagT: "แจ้งปัญหารายงานนี้", flagSub: "ผู้ดูแลจะตรวจสอบก่อนตัดสินใจ รายงานจะยังแสดงอยู่ระหว่างนี้",
+    lbT: "ความเป็นส่วนตัวของคุณ", lbBody: (a, b) => `เราใช้ตำแหน่งของคุณเพื่อแสดงแผนที่และรับรายงาน ไม่ต้องสมัครสมาชิก · ${a} · ${b}`, lbOk: "รับทราบ",
+    sheetLegal: (a, b) => `การส่งรายงานถือว่าคุณยอมรับ${a} · ${b}`,
+    flagBtn: "แจ้งปัญหา", flagT: "แจ้งปัญหารายงานนี้", flagSub: "ผู้ดูแลจะตรวจสอบก่อน ระหว่างนี้รายงานจะยังแสดงอยู่",
     fr_fake: "ข้อมูลเท็จ / ไม่มีอยู่จริง", fr_wrong_place: "ตำแหน่งหรือประเภทไม่ถูกต้อง", fr_offensive: "ไม่เหมาะสม / หยาบคาย", fr_other: "อื่น ๆ",
-    flagNote: "รายละเอียดเพิ่มเติม (ไม่บังคับ)", flagSend: "ส่ง", flagThanks: "ขอบคุณ ผู้ดูแลจะตรวจสอบ", flagAlready: "คุณแจ้งรายงานนี้ไปแล้ว",
-    quotaRouteT: "วันนี้คำนวณเส้นทางครบโควต้าฟรีแล้ว", quotaRouteS: t => `ใช้ได้อีกครั้ง ${t} น. ระหว่างนี้นำทางด้วย Google Maps หรือ Apple Maps ได้ และดูรายงานบนแผนที่ได้ตามปกติ`,
+    flagNote: "รายละเอียดเพิ่มเติม (ไม่บังคับ)", flagSend: "ส่ง", flagThanks: "ขอบคุณ ผู้ดูแลจะตรวจสอบโดยเร็ว", flagAlready: "คุณแจ้งรายงานนี้ไปแล้ว",
+    quotaRouteT: "การค้นหาเส้นทางวันนี้ครบโควต้าฟรีแล้ว", quotaRouteS: t => `ใช้ได้อีกครั้งเวลา ${t} น. ระหว่างนี้นำทางด้วย Google Maps หรือ Apple Maps ได้ และยังดูรายงานบนแผนที่ได้ตามปกติ`,
     quotaRouteSub: "นำทางด้วยแอปแผนที่ของคุณ",
-    quotaSearchT: "วันนี้ค้นหาสถานที่ครบโควต้าฟรีแล้ว", quotaSearchS: t => `ใช้ได้อีกครั้ง ${t} น. แตะบนแผนที่เพื่อปักหมุดปลายทางแทน`,
-    quotaSearchPlaceT: "วันนี้ค้นหาสถานที่ครบโควต้าฟรีแล้ว", quotaSearchPlaceS: t => `ใช้ได้อีกครั้ง ${t} น. เลื่อนแผนที่เพื่อวางหมุดแทน`,
+    quotaSearchT: "การค้นหาสถานที่วันนี้ครบโควต้าฟรีแล้ว", quotaSearchS: t => `ใช้ได้อีกครั้งเวลา ${t} น. ระหว่างนี้แตะบนแผนที่เพื่อปักหมุดปลายทางแทน`,
+    quotaSearchPlaceT: "การค้นหาสถานที่วันนี้ครบโควต้าฟรีแล้ว", quotaSearchPlaceS: t => `ใช้ได้อีกครั้งเวลา ${t} น. ระหว่างนี้เลื่อนแผนที่เพื่อวางหมุดแทน`,
     tourSkip: "ข้าม", tourStart: "เริ่มใช้งาน",
-    tour1T: "ดูจุดตรวจและเหตุบนถนนใกล้คุณ", tour1P: "ข้อมูลจากคนที่ขับผ่านจริง สีบอกความสด: แดง ไม่เกิน 1 ชม. · ส้ม 1–3 ชม. · เทา เกิน 3 ชม.",
-    tour2T: "วางแผนเส้นทาง", tour2P: "ใส่ปลายทาง ดูว่าแต่ละเส้นทางมีจุดตรวจหรือเหตุอะไรบ้าง แล้วนำทางต่อด้วย Google Maps หรือ Apple Maps",
-    tour3T: "ช่วยกันแจ้ง", tour3P: "เห็นจุดตรวจหรือเหตุ? แจ้งได้ในไม่กี่แตะ และกด “ยังอยู่” หรือ “ไม่อยู่แล้ว” ให้ข้อมูลสดเสมอ",
-    tour4T: "ปลอดภัยไว้ก่อน", tour4P: "อย่าใช้แอปขณะขับรถ ให้ผู้โดยสารใช้หรือจอดก่อน และดื่มไม่ขับ",
-    tourLegal: (a, b) => `เราใช้ตำแหน่งของคุณเพื่อแสดงแผนที่และรับรายงาน ไม่ต้องสมัครสมาชิก · ${a} · ${b}`,
+    coachStep: (i, n) => `${i} จาก ${n}`,
+    coach1T: "ด่านตรวจและเหตุใกล้คุณ", coach1P: "รายการด่านตรวจและเหตุบนถนนรอบตัวคุณ จากคนที่ขับผ่านจริง แตะรายการหรือหมุดบนแผนที่เพื่อดูรายละเอียด",
+    coach2T: "สีบอกว่ารายงานเมื่อไร", coach2P: "แดง ไม่เกิน 1 ชม. · ส้ม 1–3 ชม. · เทา เกิน 3 ชม. ยิ่งใหม่ ยิ่งมีโอกาสที่ยังอยู่",
+    coach3T: "เลือกสิ่งที่อยากดู", coach3P: "ดูเฉพาะด่านตรวจ เฉพาะเหตุบนถนน หรือดูทั้งหมด",
+    coach4T: "วางแผนเส้นทาง", coach4P: "ใส่ปลายทาง ดูว่าแต่ละเส้นทางผ่านด่านหรือเหตุอะไรบ้าง แล้วนำทางต่อด้วย Google Maps หรือ Apple Maps",
+    coach5T: "เห็นอะไรบนถนน? แจ้งเลย", coach5P: "แตะที่นี่เพื่อแจ้งด่านตรวจหรือเหตุ ใช้เวลาไม่กี่วินาที และช่วยกด “ยังอยู่” หรือ “ไม่อยู่แล้ว” ในรายงานของคนอื่นด้วย",
     adminBadge: "ผู้ดูแล", adminExit: "ออกจากโหมดผู้ดูแลบนเครื่องนี้?", adminBad: "ลิงก์ผู้ดูแลไม่ถูกต้อง",
     adCoordsPh: "วางพิกัดหรือลิงก์ Google Maps (ไม่บังคับ)", adDir: "ทิศทางการเดินรถ", adDirNone: "ไม่ระบุ", adSeen: "พบเมื่อ", adNow: "ตอนนี้",
     minAgoShort: m => `${m} นาทีที่แล้ว`, adSourcePh: "แหล่งที่มา เช่น เพจ FB, กลุ่ม LINE", byTeam: "เพิ่มโดยทีม GlubDD จากแหล่งข้อมูลที่ตรวจสอบแล้ว",
-    noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง จุดตรวจช่วยลดอุบัติเหตุจากเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน จุดตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
+    noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง ด่านตรวจช่วยลดอุบัติเหตุจากการเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน ด่านตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
     lastL: "ยืนยันล่าสุด", reportsL: "รายงานรวม", timesN: n => `${n} ครั้ง`, distL: "ห่างจากคุณ",
     openG: "เปิด Google Maps", openA: "เปิด Apple Maps", routeTitle: "เส้นทาง",
-    share: "แชร์", shareTitle: "GlubDD — แจ้งจุดบนถนน", copied: "คัดลอกลิงก์แล้ว", shareErr: "แชร์ไม่สำเร็จ",
+    share: "แชร์", shareTitle: "GlubDD — ด่านตรวจและเหตุบนถนน", copied: "คัดลอกลิงก์แล้ว", shareErr: "แชร์ไม่สำเร็จ",
     sharedGone: "รายงานนี้หมดอายุหรือถูกลบแล้ว", detected: x => `ตรวจพบ: ${x} ✓`,
-    destPh: "ไปไหน? เช่น สยามพารากอน", origPh: "ตำแหน่งของคุณ", myLoc: "ตำแหน่งของคุณ", needOrig: "เลือกจุดเริ่มต้น", routeBtn: "ดูเส้นทาง",
-    routeHint: "ตั้งจุดเริ่ม–ปลายทาง · หรือแตะแผนที่", routePrompt: "แตะแผนที่ หรือค้นหาปลายทางด้านบน",
+    destPh: "จะไปไหน? เช่น สยามพารากอน", origPh: "ตำแหน่งของคุณ", myLoc: "ตำแหน่งของคุณ", needOrig: "เลือกจุดเริ่มต้น", routeBtn: "ดูเส้นทาง",
+    routeHint: "ใส่ปลายทาง หรือแตะบนแผนที่", routePrompt: "แตะบนแผนที่ หรือค้นหาปลายทางด้านบน",
     sheetTitle: "รายงาน", st1: "ถ่ายรูป", st2: "ประเภท", st3: "ตำแหน่ง", next: "ถัดไป", back: "ย้อนกลับ",
     photoDone: "ถ่ายแล้ว", fromYou: m => `ห่างจากคุณ ${m}`, pickHint: "เลื่อนแผนที่ให้หมุดตรงจุด", sheetHint: "ถ่ายรูปสด ๆ แล้วเลื่อนแผนที่ให้หมุดตรงจุดที่เกิดเหตุ",
     retake: "ถ่ายใหม่", passengerNote: "ให้ผู้โดยสารถ่าย — ห้ามใช้มือถือขณะขับรถ",
     camErr: "เปิดกล้องไม่ได้ — อนุญาตให้เบราว์เซอร์ใช้กล้อง แล้วลองอีกครั้ง",
     needPhoto: "ถ่ายรูปก่อนส่งรายงาน", needGps: "ต้องเปิดตำแหน่ง (GPS) เพื่อรายงาน", verifying: "กำลังส่ง…",
-    checking: "กำลังตรวจรูป…", photoOk: "✓ รูปตรงกับประเภทที่เลือก", photoBad: "รูปไม่ตรงกับประเภทที่เลือก — ถ่ายใหม่ หรือเปลี่ยนประเภท",
-    tooFar: "หมุดต้องอยู่ห่างจากคุณไม่เกิน 1 กม.", rateLimited: "รายงานถี่เกินไป ลองใหม่ภายหลัง",
+    checking: "กำลังตรวจรูป…", photoOk: "✓ รูปตรงกับประเภทที่เลือก", photoBad: "รูปไม่ตรงกับประเภทที่เลือก ถ่ายใหม่หรือเปลี่ยนประเภท",
+    tooFar: "หมุดต้องอยู่ห่างจากคุณไม่เกิน 1 กม.", rateLimited: "ส่งรายงานถี่เกินไป ลองใหม่อีกครั้งภายหลัง",
     photoRejected: "รูปไม่ตรงกับประเภทที่เลือก — ถ่ายใหม่", sendErr: "ส่งรายงานไม่สำเร็จ ลองใหม่",
     closeRoute: "ปิดเส้นทาง", f_all: "ทั้งหมด", f_toll: "มีทางด่วน", f_noToll: "ไม่ขึ้นทางด่วน",
-    noRouteFilter: "ไม่มีเส้นทางแบบนี้ — ลองตัวกรองอื่น", navNote: "แอปนำทางจะเลือกเส้นทางเองตามสภาพจราจรจริง",
+    noRouteFilter: "ไม่มีเส้นทางที่ตรงกับตัวกรอง ลองเลือกแบบอื่น", navNote: "แอปนำทางจะเลือกเส้นทางเองตามสภาพจราจรจริง",
     navNoteShape: n => `มีจุดแวะ ${n} จุดเพื่อให้วิ่งตามเส้นทางนี้ — ขับผ่านได้เลย ไม่ต้องจอด`,
     typeLabel: "ประเภทการตรวจ", placeLabel: "สถานที่ (ไม่บังคับ)", placePh: "ชื่อสถานที่ (ไม่บังคับ) เช่น หน้าโลตัส พระราม 2",
     cancel: "ยกเลิก", submit: "ส่งรายงาน",
@@ -915,17 +914,17 @@ const I18N = {
     stillThere: "ยังอยู่", gone: "ไม่อยู่แล้ว",
     activeHead: n => `รายงานล่าสุด · ใกล้สุดก่อน (${n})`, noneNear: "ยังไม่มีรายงานใกล้คุณ",
     staleHead: n => `เกิน 3 ชม. อาจไม่อยู่แล้ว (${n})`,
-    thanksConfirm: "ขอบคุณ! ยืนยันแล้ว ✓", thanksGone: "รับทราบ หากมีผู้ยืนยันเพิ่มจะนำออกจากแผนที่", alreadyVoted: "คุณโหวตรายงานนี้ไปแล้ว",
+    thanksConfirm: "ขอบคุณ! ยืนยันแล้ว ✓", thanksGone: "รับทราบ ถ้ามีคนแจ้งว่าไม่อยู่แล้วเพิ่ม จะนำออกจากแผนที่", alreadyVoted: "คุณโหวตรายงานนี้ไปแล้ว",
     pinned: "หมุดที่ปักไว้", needDest: "พิมพ์ปลายทาง หรือแตะบนแผนที่", searching: "กำลังค้นหา…",
-    notFound: "หาปลายทางไม่เจอ ลองแตะบนแผนที่แทน", calcRoute: "กำลังคำนวณเส้นทาง…",
-    routeErr: "เชื่อมต่อบริการเส้นทางไม่ได้", noRoute: "หาเส้นทางไม่ได้",
+    notFound: "ไม่พบปลายทาง ลองแตะบนแผนที่แทน", calcRoute: "กำลังคำนวณเส้นทาง…",
+    routeErr: "ค้นหาเส้นทางไม่สำเร็จ ลองใหม่อีกครั้ง", noRoute: "หาเส้นทางไม่ได้",
     cpN: n => `ด่าน ${n} จุด`, cpNone: "ไม่มีด่าน", incNone: "ไม่มีเหตุ", mins: m => `${m} นาที`, kmOnly: k => `${k} กม.`, routeOf: (i, n) => `เส้นทาง ${i} จาก ${n}`, routeOpts: "ตัวเลือกเส้นทาง", routeOptsH: "เส้นทางทั้งหมด", onThisRoute: "บนเส้นทางนี้", otherRoutes: "เส้นทางอื่น", routeN: i => `เส้นทางที่ ${i}`,
     minKm: (mi, km) => `~${mi} นาที · ${km} กม.`, kmAt: k => `${k} กม.`,
     noCpOnRoute: "ไม่มีรายงานบนเส้นทางนี้", navWith: "เปิดนำทางด้วย",
-    chooseRoute: "เลือกเส้นทาง", byTime: "เรียงตามเวลา", onRoute: i => `รายงานบนเส้นทางที่ ${i}`,
-    merged: "มีคนรายงานจุดนี้แล้ว — นับเป็นการยืนยัน ✓", sent: "ส่งรายงานแล้ว ขอบคุณ! 🙏",
-    noLabel: "ไม่ระบุตำแหน่ง", noResults: "ไม่พบสถานที่ — ลองพิมพ์ชื่ออื่น หรือแตะบนแผนที่", searchFor: q => `ค้นหา “${q}”`,
-    liveTraffic: "รวมจราจรสด", noTraffic: "ยังไม่รวมสภาพจราจร", delay: m => `รถติด +${m} นาที`, toll: "มีทางด่วน", noToll: "ไม่ขึ้นทางด่วน",
+    chooseRoute: "เลือกเส้นทาง", byTime: "เรียงตามเวลาเดินทาง", onRoute: i => `รายงานบนเส้นทางที่ ${i}`,
+    merged: "มีคนรายงานจุดนี้แล้ว นับเป็นการยืนยันของคุณ ✓", sent: "ส่งรายงานแล้ว ขอบคุณ! 🙏",
+    noLabel: "ไม่ระบุตำแหน่ง", noResults: "ไม่พบสถานที่ ลองพิมพ์ชื่ออื่น หรือแตะบนแผนที่", searchFor: q => `ค้นหา “${q}”`,
+    liveTraffic: "รวมสภาพจราจรขณะนี้", noTraffic: "ไม่รวมสภาพจราจร", delay: m => `รถติด +${m} นาที`, toll: "มีทางด่วน", noToll: "ไม่ขึ้นทางด่วน",
   },
   en: {
     title: "GlubDD — checkpoints & road incidents",
@@ -944,7 +943,7 @@ const I18N = {
     placeSaved: n => `Saved “${n}”`,
     tabNear: "Nearby", tabReport: "Report", nearTitle: n => `${n} report${n === 1 ? "" : "s"} nearby`, live: "Live",
     privacy: "Privacy", terms: "Terms", contact: "Contact",
-    lbT: "Your data and GlubDD", lbBody: (a, b) => `We use your location for the map and reports. No account needed. · ${a} · ${b}`, lbOk: "Got it",
+    lbT: "Your privacy", lbBody: (a, b) => `We use your location for the map and reports. No account needed. · ${a} · ${b}`, lbOk: "Got it",
     sheetLegal: (a, b) => `By sending a report you accept our ${a} · ${b}`,
     flagBtn: "Report a problem", flagT: "Report a problem", flagSub: "An admin reviews it before deciding. The report stays visible meanwhile.",
     fr_fake: "False / not really there", fr_wrong_place: "Wrong place or type", fr_offensive: "Offensive or inappropriate", fr_other: "Other",
@@ -954,11 +953,12 @@ const I18N = {
     quotaSearchT: "Today's free search limit is used up", quotaSearchS: t => `Back at ${t}. Tap the map to drop a pin as your destination instead.`,
     quotaSearchPlaceT: "Today's free search limit is used up", quotaSearchPlaceS: t => `Back at ${t}. Move the map to place the pin instead.`,
     tourSkip: "Skip", tourStart: "Get started",
-    tour1T: "See checkpoints and road incidents near you", tour1P: "Shared by people driving past. Colour shows how fresh: red under 1 hr · orange 1–3 hrs · grey over 3 hrs.",
-    tour2T: "Plan your route", tour2P: "Enter a destination, see what's on each route, then navigate with Google Maps or Apple Maps.",
-    tour3T: "Help each other", tour3P: "Seen a checkpoint or incident? Report it in a few taps, and tap “Still there” or “Gone” to keep things fresh.",
-    tour4T: "Safety first", tour4P: "Don't use the app while driving — let a passenger, or stop first. And don't drink and drive.",
-    tourLegal: (a, b) => `We use your location for the map and reports. No account needed. · ${a} · ${b}`,
+    coachStep: (i, n) => `${i} of ${n}`,
+    coach1T: "Checkpoints and incidents near you", coach1P: "Checkpoints and road incidents around you, shared by people driving past. Tap a row or a pin on the map for details.",
+    coach2T: "Colour shows when it was reported", coach2P: "Red under 1 hr · orange 1–3 hrs · grey over 3 hrs. The newer it is, the more likely it's still there.",
+    coach3T: "Choose what to see", coach3P: "Show only checkpoints, only road incidents, or everything.",
+    coach4T: "Plan your route", coach4P: "Enter a destination, see what's on each route, then navigate with Google Maps or Apple Maps.",
+    coach5T: "Seen something on the road? Report it", coach5P: "Tap here to report a checkpoint or incident in a few seconds, and tap “Still there” or “Gone” on other people's reports.",
     adminBadge: "Admin", adminExit: "Leave admin mode on this device?", adminBad: "Admin link isn't valid",
     adCoordsPh: "Paste coordinates or a Google Maps link (optional)", adDir: "Direction of travel", adDirNone: "Not set", adSeen: "Seen", adNow: "Now",
     minAgoShort: m => `${m} min ago`, adSourcePh: "Source, e.g. Facebook page, LINE group", byTeam: "Added by the GlubDD team from a checked source",
@@ -968,7 +968,7 @@ const I18N = {
     share: "Share", shareTitle: "GlubDD — road report", copied: "Link copied", shareErr: "Couldn't share",
     sharedGone: "This report has expired or was removed", detected: x => `Detected: ${x} ✓`,
     destPh: "Where to? e.g. Siam Paragon", origPh: "Your location", myLoc: "Your location", needOrig: "Choose a starting point", routeBtn: "Check",
-    routeHint: "Set start & destination · or tap the map", routePrompt: "Tap the map or search a destination above",
+    routeHint: "Enter a destination or tap the map", routePrompt: "Tap the map or search a destination above",
     sheetTitle: "Report", st1: "Photo", st2: "Type", st3: "Location", next: "Next", back: "Back",
     photoDone: "Taken", fromYou: m => `${m} from you`, pickHint: "Move the map to put the pin on the spot", sheetHint: "Take a live photo, then move the map so the pin sits on the spot",
     retake: "Retake", passengerNote: "Passengers only — don't use your phone while driving",
@@ -1075,7 +1075,7 @@ function applyLang() {
   renderPlaces();
   renderLegalText();
   renderAdminBox();
-  if ($("tour").classList.contains("on")) renderTour();
+  if ($("coach").classList.contains("on")) placeCoach();
   if ($("flagDlg").classList.contains("on")) renderFlagOpts();
   if ($("sheet").classList.contains("open")) { renderSteps(); renderDir(); }
   baseMaps.forEach(setMapLabels);
@@ -2801,41 +2801,51 @@ $("ibGo").onclick = async () => {
   installEvt = null;
   hideInstall();
 };
-/* ---------- first-run tutorial (once per device, skippable) ----------
-   Shown before the app asks for location; the privacy notice bar follows it on first visit. */
-const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
-const ICON_ROUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5.8"/></svg>';
+/* ---------- first-run guided tour (once per device, skippable) ----------
+   Spotlights the real controls one by one with a tooltip pointing at each (coach marks).
+   Shown before the app asks for location; the privacy notice bar follows it. */
 let tourI = 0;
-const TOUR = () => [
-  { art: `<span class="c-cp">${PIN_SIREN}</span><span class="c-inc">${PIN_WARN}</span>`, h: t("tour1T"), p: t("tour1P") },
-  { art: `<span class="c-b">${ICON_ROUTE}</span>`, h: t("tour2T"), p: t("tour2P") },
-  { art: `<span class="c-b">${ICON_PLUS}</span>`, h: t("tour3T"), p: t("tour3P") },
+const COACH = [
+  { sel: "#pv-near .p-head > div:first-child", k: "coach1" },
+  { sel: "#pv-near .rec-legend", k: "coach2" },
+  { sel: "#catbar", k: "coach3" },
+  { sel: '#panel nav button[data-tab="route"]', k: "coach4", pill: true },
+  { sel: '#panel nav button[data-tab="report"]', k: "coach5", pill: true },
 ];
-function tourSeen() { try { return localStorage.getItem("gd-tour") === "1"; } catch (e) { return true; } }
-function renderTour() {
-  const sl = TOUR();
-  $("trTrack").innerHTML = sl.map(x => `<div class="tr-slide"><div class="tr-art">${x.art}</div><h2>${x.h}</h2><p>${x.p}</p>${x.legal ? `<p class="tr-legal">${x.legal}</p>` : ""}</div>`).join("");
-  $("trTrack").style.transform = `translateX(${-100 * tourI}%)`;
-  $("trDots").innerHTML = sl.map((_, i) => `<i class="${i === tourI ? "on" : ""}"></i>`).join("");
-  $("trNext").textContent = tourI === sl.length - 1 ? t("tourStart") : t("next");
+function tourSeen() { try { return localStorage.getItem("gd-tour") === "2"; } catch (e) { return true; } }
+function placeCoach() {
+  const st = COACH[tourI], el = document.querySelector(st.sel);
+  if (!el) return tourNext();
+  const r = el.getBoundingClientRect(), pad = 6, W = innerWidth, H = innerHeight;
+  Object.assign($("coHole").style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px",
+    height: r.height + pad * 2 + "px", borderRadius: st.pill ? "999px" : "18px" });
+  $("coStep").textContent = t("coachStep", tourI + 1, COACH.length);
+  $("coT").textContent = t(st.k + "T"); $("coP").textContent = t(st.k + "P");
+  $("coNext").textContent = tourI === COACH.length - 1 ? t("tourStart") : t("next");
+  const tip = $("coTip"), w = Math.min(340, W - 24);
+  tip.style.width = w + "px";
+  const cx = r.left + r.width / 2, left = Math.max(12, Math.min(W - w - 12, cx - w / 2));
+  const h = tip.offsetHeight, above = r.top > H / 2;
+  const top = above ? r.top - pad - 14 - h : r.bottom + pad + 14;
+  tip.style.left = left + "px"; tip.style.top = Math.max(12, Math.min(H - h - 12, top)) + "px";
+  const a = $("coArrow");
+  a.style.left = Math.max(14, Math.min(w - 30, cx - left - 8)) + "px";
+  a.style.top = above ? "" : "-7px"; a.style.bottom = above ? "-7px" : "";
 }
-function showTour() { tourI = 0; renderTour(); $("tour").classList.add("on"); track("tour_shown"); }
-function tourNext() { if (tourI < TOUR().length - 1) { tourI++; renderTour(); } else endTour(true); }
+function showTour() {
+  switchTab("map"); setPanel("collapsed");
+  tourI = 0; $("coach").classList.add("on"); track("tour_shown");
+  setTimeout(placeCoach, 350);                // after the panel settles
+}
+function tourNext() { if (tourI < COACH.length - 1) { tourI++; placeCoach(); } else endTour(true); }
 function endTour(finished) {
-  $("tour").classList.remove("on");
-  try { localStorage.setItem("gd-tour", "1"); } catch (e) {}
+  $("coach").classList.remove("on");
+  try { localStorage.setItem("gd-tour", "2"); } catch (e) {}
   track(finished ? "tour_done" : "tour_skip", { at: tourI + 1 });
   locate();                                   // ask for location only after the user knows why
   setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1200);
 }
-(() => {                                      // swipe between slides
-  let x0 = null;
-  $("tour").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
-  $("tour").addEventListener("touchend", e => {
-    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (dx < -40) tourNext(); else if (dx > 40 && tourI > 0) { tourI--; renderTour(); }
-  });
-})();
+addEventListener("resize", () => { if ($("coach").classList.contains("on")) placeCoach(); });
 
 // First visit (or after the privacy notice / terms change): show the notice instead of the install prompt.
 if (tourSeen()) setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1500);

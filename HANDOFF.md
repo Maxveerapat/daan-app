@@ -352,3 +352,11 @@ Each `checkpoints` row has a `source`:
   files in this repo (the "latest versions"). Early design mockups were ephemeral inline widgets.
 - To continue in the new account: `git clone` this repo, open it in Claude Code / your session,
   point Claude at `HANDOFF.md`, and go. First likely task: get a free ORS token and set `ORS_KEY`.
+
+## 0g. Live traffic cameras (Dec 2026)
+- `/api/cameras` caches the public iTIC Foundation camera list (`camera.longdo.com/feed/?command=json`) for 30 min:
+  ~310 cameras nationwide (Department of Highways + iTIC), ~50 around Bangkok.
+- App: camera button above "my location" toggles camera pins (remembered per device, `gd-cams`). Tap a pin →
+  live HLS video via hls.js (native HLS fallback on old iPhones), still image fallback, credit to the owner + iTIC.
+- Streams load directly from iTIC in the viewer's browser (noted in the privacy notice). Some iTIC cameras are
+  offline at times; DOH streams are the most reliable. No permission email sent yet (optional; see chat).

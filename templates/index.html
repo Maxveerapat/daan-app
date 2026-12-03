@@ -663,6 +663,24 @@
   .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 14px 8px 6px; font-size: 12.5px; color: var(--muted); }
   .sheet-legal { text-align: center; font-size: 11.5px; color: var(--muted); padding: 0 12px 2px; }
   /* "Report a problem" dialog */
+  /* Live traffic cameras */
+  #camBtn[aria-pressed="true"] { color: #F6CF46; }
+  :root[data-theme="light"] #camBtn[aria-pressed="true"] { color: #E37400; }
+  .cam-pin { width: 26px; height: 26px; border-radius: 50%; background: #1F2A44; border: 2px solid #fff; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .cam-pin svg { width: 14px; height: 14px; }
+  #camDlg { position: fixed; inset: 0; z-index: 3000; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.5); }
+  #camDlg.on { display: flex; }
+  #camDlg .cd { width: 100%; max-width: 560px; background: var(--sheet); border-radius: 28px 28px 0 0; padding: 16px 16px calc(14px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
+  .cd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .cd-head h2 { font-size: 17px; font-weight: 700; margin: 0; line-height: 1.3; }
+  .cd-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .cd-view { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 16px; overflow: hidden; }
+  .cd-view video, .cd-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+  .cd-view.vid video, .cd-view.img img { display: block; }
+  #cvMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: #C9CDD6; font-size: 14px; }
+  .cd-live { position: absolute; bottom: 10px; right: 10px; background: #E5484D; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 999px; display: none; }
+  .cd-view.vid .cd-live { display: block; }
+  .cd-credit { font-size: 12px; color: var(--muted); margin-top: 8px; }
   #flagDlg { position: fixed; inset: 0; z-index: 3000; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
   #flagDlg.on { display: flex; }
   #flagDlg .fd { width: 100%; max-width: 480px; background: var(--sheet); border-radius: 28px 28px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
@@ -743,7 +761,7 @@
 
   <!-- Persistent bottom panel: nearby list / report detail / route options + tab bar -->
   <section id="panel">
-    <div class="mapctl"><button onclick="recenter()" aria-label="My location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button></div>
+    <div class="mapctl"><button id="camBtn" onclick="toggleCams()" aria-label="Traffic cameras" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10.5 21 7.5v9l-5.5-3"/><rect x="2.5" y="6" width="13" height="12" rx="2.5"/></svg></button><button onclick="recenter()" aria-label="My location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button></div>
     <div class="grab" id="panelDrag"><div class="grabber"></div></div>
     <div class="pv on" id="pv-near">
       <div class="p-head">
@@ -852,6 +870,11 @@
     <div class="co-foot"><button class="co-skip" onclick="endTour(false)" data-i18n="tourSkip"></button><button class="co-next" id="coNext" onclick="tourNext()"></button></div>
   </div>
 </div>
+<div id="camDlg" onclick="if(event.target===this)closeCam()"><div class="cd">
+  <div class="cd-head"><div><h2 id="cvTitle"></h2><div class="cd-sub" id="cvSub"></div></div><button class="sh-x" onclick="closeCam()" aria-label="Close">✕</button></div>
+  <div class="cd-view"><video id="cvVideo" playsinline muted autoplay></video><img id="cvImg" alt=""><div id="cvMsg"></div><span class="cd-live">LIVE</span></div>
+  <div class="cd-credit" id="cvCredit"></div>
+</div></div>
 <div id="flagDlg" onclick="if(event.target===this)closeFlag()"><div class="fd">
   <h2 data-i18n="flagT"></h2><div class="fd-sub" data-i18n="flagSub"></div>
   <div id="fdOpts"></div>
@@ -908,7 +931,7 @@ const I18N = {
     coach3T: "เลือกสิ่งที่อยากดู", coach3P: "ดูเฉพาะด่านตรวจ เฉพาะเหตุบนถนน หรือดูทั้งหมด",
     coach4T: "วางแผนเส้นทาง", coach4P: "ใส่ปลายทาง ดูว่าแต่ละเส้นทางผ่านด่านหรือเหตุอะไรบ้าง แล้วนำทางต่อด้วย Google Maps หรือ Apple Maps",
     coach5T: "เห็นอะไรบนถนน? แจ้งเลย", coach5P: "แตะที่นี่เพื่อแจ้งด่านตรวจหรือเหตุ ใช้เวลาไม่กี่วินาที และช่วยกด “ยังอยู่” หรือ “ไม่อยู่แล้ว” ในรายงานของคนอื่นด้วย",
-    adminBadge: "ผู้ดูแล", adminExit: "ออกจากโหมดผู้ดูแลบนเครื่องนี้?", adminBad: "ลิงก์ผู้ดูแลไม่ถูกต้อง", adminOn: "เปิดโหมดผู้ดูแลแล้ว", adminAsk: "ใส่รหัสผู้ดูแล (STATS_TOKEN)",
+    adminBadge: "ผู้ดูแล", adminExit: "ออกจากโหมดผู้ดูแลบนเครื่องนี้?", adminBad: "ลิงก์ผู้ดูแลไม่ถูกต้อง", cvOn: n => `แสดงกล้องจราจร ${n} ตัว`, cvOff: "ซ่อนกล้องจราจร", cvLoading: "กำลังโหลดภาพสด…", cvErr: "กล้องนี้ไม่มีภาพตอนนี้ ลองกล้องอื่น", cvFail: "โหลดรายการกล้องไม่ได้", cvCredit: org => `ภาพสดจาก${org && org !== "iTIC" ? " " + org + " ผ่าน" : ""} iTIC Foundation · ภาพอาจล่าช้า และเวลาบนกล้องอาจไม่ตรง`, cvSub: "กล้องจราจร · ภาพสด", adminOn: "เปิดโหมดผู้ดูแลแล้ว", adminAsk: "ใส่รหัสผู้ดูแล (STATS_TOKEN)",
     adCoordsPh: "วางพิกัดหรือลิงก์ Google Maps (ไม่บังคับ)", adDir: "ทิศทางการเดินรถ", adDirNone: "ไม่ระบุ", adSeen: "พบเมื่อ", adNow: "ตอนนี้",
     minAgoShort: m => `${m} นาทีที่แล้ว`, adSourcePh: "แหล่งที่มา เช่น เพจ FB, กลุ่ม LINE", byTeam: "เพิ่มโดยทีม GlubDD จากแหล่งข้อมูลภายนอก",
     noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง ด่านตรวจช่วยลดอุบัติเหตุจากการเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน ด่านตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
@@ -984,7 +1007,7 @@ const I18N = {
     coach3T: "Choose what to see", coach3P: "Show only checkpoints, only road incidents, or everything.",
     coach4T: "Plan your route", coach4P: "Enter a destination, see what's on each route, then navigate with Google Maps or Apple Maps.",
     coach5T: "Seen something on the road? Report it", coach5P: "Tap here to report a checkpoint or incident in a few seconds, and tap “Still there” or “Gone” on other people's reports.",
-    adminBadge: "Admin", adminExit: "Leave admin mode on this device?", adminBad: "Admin link isn't valid", adminOn: "Admin mode is on", adminAsk: "Enter the admin token (STATS_TOKEN)",
+    adminBadge: "Admin", adminExit: "Leave admin mode on this device?", adminBad: "Admin link isn't valid", cvOn: n => `Showing ${n} traffic cameras`, cvOff: "Traffic cameras hidden", cvLoading: "Loading live view…", cvErr: "No picture from this camera right now. Try another one.", cvFail: "Couldn't load the camera list", cvCredit: org => `Live view from ${org && org !== "iTIC" ? org + " via " : ""}iTIC Foundation · may lag; the on-camera clock can be wrong`, cvSub: "Traffic camera · live", adminOn: "Admin mode is on", adminAsk: "Enter the admin token (STATS_TOKEN)",
     adCoordsPh: "Paste coordinates or a Google Maps link (optional)", adDir: "Direction of travel", adDirNone: "Not set", adSeen: "Seen", adNow: "Now",
     minAgoShort: m => `${m} min ago`, adSourcePh: "Source, e.g. Facebook page, LINE group", byTeam: "Added by the GlubDD team from an outside source",
     noDrinkT: "Don't drink and drive", noDrinkR: "Thanks for reporting. Checkpoints help prevent drink-driving crashes.", noDrinkS: "If you've been drinking, let someone else drive or take a ride home. Checkpoints keep everyone safe.", secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
@@ -1800,6 +1823,73 @@ function startCompass() {
   }
 }
 document.addEventListener("click", () => startCompass(), { capture: true });
+/* ---------- live traffic cameras (iTIC Foundation feed) ----------
+   Toggle with the camera button above "my location". Pins show on both maps; tap one for live video
+   (HLS: native on iPhone, hls.js elsewhere), or a still image when there's no stream. */
+const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10.5 21 7.5v9l-5.5-3"/><rect x="2.5" y="6" width="13" height="12" rx="2.5"/></svg>';
+let cams = null, camsOn = false, camHls = null, camTimer = null;
+const camLayers = [];
+function camsReady() { return cams ? Promise.resolve(cams) : fetch("/api/cameras").then(r => r.json()).then(j => (cams = j.cameras || [])); }
+function drawCams() {
+  if (!camLayers.length) [map, routeMap].forEach(m => camLayers.push(L.layerGroup().addTo(m)));
+  camLayers.forEach(l => l.clearLayers());
+  if (!camsOn || !cams) return;
+  const icon = L.divIcon({ className: "", html: `<div class="cam-pin">${ICON_CAM}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+  camLayers.forEach(l => cams.forEach(c => L.marker([c.lat, c.lng], { icon, zIndexOffset: -500, bubblingMouseEvents: false })
+    .on("click", () => openCam(c.id)).addTo(l)));
+}
+async function toggleCams(force) {
+  camsOn = force === undefined ? !camsOn : force;
+  $("camBtn").setAttribute("aria-pressed", camsOn);
+  try { localStorage.setItem("gd-cams", camsOn ? "1" : "0"); } catch (e) {}
+  if (force === undefined) track("cam_layer", { on: camsOn });
+  if (camsOn) {
+    try { await camsReady(); } catch (e) { toast(t("cvFail")); camsOn = false; $("camBtn").setAttribute("aria-pressed", false); return; }
+    if (force === undefined) toast(t("cvOn", cams.length));
+  } else if (force === undefined) toast(t("cvOff"));
+  drawCams();
+}
+function loadHlsJs() {
+  return window.Hls ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.15/hls.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+}
+async function openCam(id) {
+  const c = (cams || []).find(x => x.id === id); if (!c) return;
+  track("cam_open", { org: c.org });
+  const view = document.querySelector(".cd-view"), v = $("cvVideo"), img = $("cvImg"), msg = $("cvMsg");
+  $("cvTitle").textContent = c.title; $("cvSub").textContent = t("cvSub"); $("cvCredit").textContent = t("cvCredit", c.org);
+  view.className = "cd-view"; msg.textContent = t("cvLoading"); $("camDlg").classList.add("on");
+  const still = () => { if (!c.img) { msg.textContent = t("cvErr"); return; }
+    const load = () => { img.src = c.img + (c.img.includes("?") ? "&" : "?") + "_=" + Date.now(); };
+    img.onload = () => { view.className = "cd-view img"; msg.textContent = ""; };
+    img.onerror = () => { view.className = "cd-view"; msg.textContent = t("cvErr"); };
+    load(); camTimer = setInterval(load, 5000); };
+  const playing = () => { view.className = "cd-view vid"; msg.textContent = ""; };
+  v.onplaying = playing;
+  if (!c.hls) return still();
+  // hls.js (Media Source) first: works on Android/desktop and newer iPhones; plain native HLS otherwise.
+  let hlsOk = false;
+  try { await loadHlsJs(); hlsOk = !!(window.Hls && Hls.isSupported()); } catch (e) {}
+  if (!$("camDlg").classList.contains("on")) return;
+  if (hlsOk) {
+    camHls = new Hls({ liveSyncDurationCount: 2, manifestLoadingTimeOut: 10000 });
+    camHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
+    camHls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { camHls.destroy(); camHls = null; if (!view.classList.contains("vid")) still(); } });
+    camHls.loadSource(c.hls); camHls.attachMedia(v);
+  } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
+    v.onerror = () => { if (!view.classList.contains("vid")) still(); };
+    v.src = c.hls; v.play().catch(() => {});
+  } else return still();
+  setTimeout(() => { if ($("camDlg").classList.contains("on") && !view.classList.contains("vid") && !view.classList.contains("img") && !camTimer) {
+    if (camHls) { camHls.destroy(); camHls = null; } v.removeAttribute("src"); v.load(); still(); } }, 12000);
+}
+function closeCam() {
+  $("camDlg").classList.remove("on");
+  const v = $("cvVideo"); if (camHls) { camHls.destroy(); camHls = null; }
+  v.pause(); v.removeAttribute("src"); v.load(); v.onplaying = v.onerror = null;
+  clearInterval(camTimer); camTimer = null; $("cvImg").removeAttribute("src");
+}
+
 function recenter() {
   startCompass(); activeMap().setView(userLoc || DEFAULT_LOC, 15); }
 
@@ -2907,6 +2997,7 @@ else setTimeout(showTour, 600);
 
 (() => { const u = new URL(location.href); if (u.searchParams.has("_")) { u.searchParams.delete("_"); history.replaceState(null, "", u.pathname + u.search + u.hash); } })();
 initMaps();
+try { if (localStorage.getItem("gd-cams") === "1") toggleCams(true); } catch (e) {}
 // Hide the loading screen once the page has painted (at least 0.6 s so it doesn't flash, at most 3 s).
 (() => {
   const t0 = performance.now(), sp = $("splash");

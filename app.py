@@ -228,7 +228,7 @@ TZ_OFFSET = 7 * 3600   # report days in Bangkok time
 
 
 EVENT_KINDS = {"tour_shown", "tour_done", "tour_skip", "place_save", "report_open", "route_search", "nav_google", "nav_apple", "detail_open", "share",
-               "install_shown", "install_click", "installed", "filter", "lang", "theme", "area"}
+               "install_shown", "install_click", "installed", "filter", "lang", "theme", "area", "cam_layer", "cam_open"}
 
 
 def log_event(db, kind, standalone=False, meta=None):
@@ -1115,6 +1115,54 @@ def _tomtom_search(q, lat, lng, lang):
         })
     return out
 
+
+
+# ---------- live traffic cameras (iTIC Foundation public feed: Department of Highways + iTIC) ----------
+# The list is fetched server-side and cached; video streams play directly from iTIC in the viewer's
+# browser (HLS, CORS-enabled). Shown with credit to the camera owner and iTIC.
+CAMERA_FEED_URL = "https://camera.longdo.com/feed/?command=json"
+CAMERA_TTL = 30 * 60
+_cam_cache = {"at": 0, "data": []}
+_cam_lock = threading.Lock()
+
+
+def _clean_camera(c):
+    try:
+        lat, lng = float(c.get("latitude")), float(c.get("longitude"))
+    except (TypeError, ValueError):
+        return None
+    if not (5 <= lat <= 21 and 97 <= lng <= 106):
+        return None
+    hls = (c.get("hls_url") or "").strip()
+    img = (c.get("imgurl") or "").strip()
+    if "X.X.X.X" in img:
+        img = ""
+    if not hls.startswith("https://") or "tempsus" in hls:
+        hls = ""
+    if not (hls or img.startswith("https://")):
+        return None
+    title = re.sub(r"^\([^)]*\)\s*", "", (c.get("title") or "").strip())[:90]
+    return {"id": str(c.get("camid") or "")[:40], "title": title, "lat": round(lat, 6), "lng": round(lng, 6),
+            "org": (c.get("organization") or "").replace("iTIC Motion", "iTIC").strip()[:40],
+            "hls": hls, "img": img if img.startswith("https://") else ""}
+
+
+@app.route("/api/cameras")
+def cameras():
+    now = time.time()
+    with _cam_lock:
+        if now - _cam_cache["at"] > CAMERA_TTL or not _cam_cache["data"]:
+            try:
+                raw = _http_json(CAMERA_FEED_URL, timeout=20)
+                data = [x for x in (_clean_camera(c) for c in raw if isinstance(c, dict)) if x]
+                if data:
+                    _cam_cache.update(at=now, data=data)
+            except (urllib.error.URLError, TimeoutError, ValueError) as e:
+                app.logger.warning("camera feed failed: %s", e)
+                _cam_cache["at"] = now - CAMERA_TTL + 120   # retry in 2 min, keep the old list
+    resp = jsonify({"cameras": _cam_cache["data"]})
+    resp.headers["Cache-Control"] = "public, max-age=600"
+    return resp
 
 
 @app.route("/api/search")

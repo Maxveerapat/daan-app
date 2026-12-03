@@ -1,6 +1,7 @@
 import hmac
 import json
 import math
+import re
 import os
 import urllib.error
 import urllib.parse
@@ -652,13 +653,22 @@ def _save_report(db, lat, lng, label, typ, heading, seen_at, source="user", sour
     return new_id, False
 
 
-def _admin_seen_at(minutes_ago):
-    """Admin reports carry when the source saw it (0–240 minutes ago); never in the future."""
+def _admin_seen_at(v):
+    """When the source saw it: minutes ago (number) or a Bangkok clock time "HH:MM" / "HH.MM"
+    (today, or yesterday if that time hasn't come yet). Clamped to the last 12 h; never in the future."""
+    now = int(time.time())
+    m = re.fullmatch(r"\s*(\d{1,2})[:.](\d{2})\s*", str(v or ""))
+    if m and int(m.group(1)) < 24 and int(m.group(2)) < 60:
+        local_midnight = (now + TZ_OFFSET) // 86400 * 86400 - TZ_OFFSET
+        ts = local_midnight + int(m.group(1)) * 3600 + int(m.group(2)) * 60
+        if ts > now + 300:
+            ts -= 86400
+        return max(now - HIDE_AFTER_SECONDS, min(now, ts))
     try:
-        m = max(0, min(240, int(float(minutes_ago or 0))))
+        mins = max(0, min(HIDE_AFTER_SECONDS // 60, int(float(v or 0))))
     except (TypeError, ValueError):
-        m = 0
-    return int(time.time()) - m * 60
+        mins = 0
+    return now - mins * 60
 
 
 @app.route("/api/checkpoints", methods=["POST"])

@@ -110,7 +110,7 @@
 
   <details class="card" id="addCard" style="margin-bottom:12px">
     <summary class="card-h" style="cursor:pointer"><div><h3>Add reports from sources</h3><div class="q">Owner only. Skips the 1 km check; shown to users as added by the GlubDD team.</div></div></summary>
-    <div class="q" style="margin:8px 0 6px">One report per line (paste from Google Sheets works). Columns: <b>lat, lng, type, place name, minutes ago, source, direction°</b> (last three optional).<br>
+    <div class="q" style="margin:8px 0 6px">One report per line (paste from Google Sheets works). Columns: <b>lat, lng, type, place name, when, source, direction°</b> (last three optional). <b>when</b> = minutes ago (e.g. 20) or the Bangkok time it was seen (e.g. 19:45); up to 12 h back.<br>
       Types: general · motorbike · alcohol · truck · black_smoke · accident · roadwork · flood · blocked. Direction: 0 = north, 90 = east, 180 = south, 270 = west.</div>
     <textarea id="bulkIn" rows="6" style="width:100%;font:13px ui-monospace,monospace;background:var(--card-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px" placeholder="13.7563, 100.5018, alcohol, ถ.ราชดำเนินกลาง, 20, เพจ FB ด่านกรุงเทพ, 90"></textarea>
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" onclick="bulkAdd()">Add reports</button><span class="q" id="bulkOut"></span></div>

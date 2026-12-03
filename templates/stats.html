@@ -93,9 +93,9 @@
     <div class="brand"><img src="/static/logo.png?v=4" alt="GlubDD">
       <div><h1>Analytics</h1><div class="gen">Updated {{ data.generated }} Bangkok · last {{ data.days }} days vs previous {{ data.days }}</div></div></div>
     <div class="ctl">
-      <div class="seg">{% for d in [7, 30, 90, 365] %}<a href="?token={{ token }}&days={{ d }}" class="{{ 'on' if data.days == d else '' }}">{{ d }}d</a>{% endfor %}</div>
-      <div class="seg">{% for g, lab in [('day','Daily'),('week','Weekly'),('month','Monthly')] %}<a href="?token={{ token }}&days={{ data.days }}&gran={{ g }}" class="{{ 'on' if data.gran == g else '' }}">{{ lab }}</a>{% endfor %}</div>
-      <a class="btn" href="/api/stats?token={{ token }}&days={{ data.days }}&gran={{ data.gran }}" download="glubdd-stats.json">Export</a>
+      <div class="seg">{% for d in [7, 30, 90, 365] %}<a href="?token={{ token|urlencode }}&days={{ d }}" class="{{ 'on' if data.days == d else '' }}">{{ d }}d</a>{% endfor %}</div>
+      <div class="seg">{% for g, lab in [('day','Daily'),('week','Weekly'),('month','Monthly')] %}<a href="?token={{ token|urlencode }}&days={{ data.days }}&gran={{ g }}" class="{{ 'on' if data.gran == g else '' }}">{{ lab }}</a>{% endfor %}</div>
+      <a class="btn" href="/api/stats?token={{ token|urlencode }}&days={{ data.days }}&gran={{ data.gran }}" download="glubdd-stats.json">Export</a>
     </div>
   </header>
   <div class="eng" id="eng"></div>
@@ -317,7 +317,7 @@ renderMain();
 renderBreakdown();
 
 /* ---------- complaint review (notice-and-takedown) ---------- */
-const ADMIN_TOKEN = new URLSearchParams(location.search).get("token") || "";
+const ADMIN_TOKEN = (new URLSearchParams(location.search).get("token") || "").trim().replace(/ /g, "+");
 const REASON = { fake: "False / not there", wrong_place: "Wrong place or type", offensive: "Offensive", other: "Other" };
 const esc2 = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 async function loadFlags() {

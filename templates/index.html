@@ -1165,7 +1165,7 @@ function apiHeaders() {
    was seen, and are shown to users as added by the GlubDD team. Tap the "Admin" badge to leave. */
 let adminToken = null;
 (() => {
-  const u = new URL(location.href), q = u.searchParams.get("admin");
+  const u = new URL(location.href), q = (u.searchParams.get("admin") || "").trim().replace(/ /g, "+");
   try { if (q) localStorage.setItem("gd-admin", q); adminToken = localStorage.getItem("gd-admin"); } catch (e) { adminToken = q; }
   if (q) { u.searchParams.delete("admin"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
 })();

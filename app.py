@@ -1,3 +1,4 @@
+import hmac
 import json
 import math
 import os
@@ -420,8 +421,14 @@ def _stats(days, gran="day"):
     }
 
 
+def _token_ok(tok):
+    # Render generates base64 tokens; a "+" in a pasted link arrives as a space, so put it back.
+    tok = (tok or "").strip().replace(" ", "+")
+    return bool(STATS_TOKEN) and hmac.compare_digest(tok.encode(), STATS_TOKEN.encode())
+
+
 def _stats_allowed():
-    return bool(STATS_TOKEN) and request.args.get("token") == STATS_TOKEN
+    return _token_ok(request.args.get("token"))
 
 
 @app.route("/api/stats")
@@ -794,7 +801,7 @@ def flag_report(cid):
 
 
 def _admin_allowed():
-    return bool(STATS_TOKEN) and (request.args.get("token") or request.headers.get("X-Admin-Token")) == STATS_TOKEN
+    return _token_ok(request.args.get("token") or request.headers.get("X-Admin-Token"))
 
 
 @app.route("/api/admin/flags")

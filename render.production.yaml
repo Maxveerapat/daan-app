@@ -20,14 +20,12 @@ services:
           property: connectionString
       - key: REPORT_PHOTO   # 1 = require a live photo when reporting (on-device check); 0/unset = off
         value: "0"
-      - key: STATS_TOKEN    # secret for /stats?token=... (analytics dashboard + complaint review)
-        sync: false
+      - key: STATS_TOKEN    # secret for /stats?token=... (dashboard + complaint review); Render generates it
+        generateValue: true
       - key: TOMTOM_KEY     # TomTom key: the only routing + place-search provider (live traffic)
         sync: false
       - key: TOMTOM_DAILY_LIMIT   # stop at this many TomTom calls per UTC day (free tier = 2,500)
         value: "2400"
-      - key: GOOGLE_MAPS_KEY   # optional; empty = OpenFreeMap base map (recommended, free)
-        sync: false
 
 databases:
   - name: glubdd-db

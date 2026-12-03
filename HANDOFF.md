@@ -358,10 +358,11 @@ Each `checkpoints` row has a `source`:
   ~310 cameras nationwide (Department of Highways + iTIC), ~50 around Bangkok.
 - App: camera button above "my location" toggles camera pins (remembered per device, `gd-cams`). Tap a pin →
   live HLS video via hls.js (native HLS fallback on old iPhones), still image fallback, credit to the owner + iTIC.
-- Health check (background thread, every 30 min, ~2 min per run): a camera is listed only if its HLS playlist
-  loads, the newest segment downloads as real video, and the segment sequence has advanced since the previous
-  check (frozen streams drop out). Stream down but still image OK → listed as still image. Typically ~220–260
-  of ~310 pass. Right after a deploy the list is empty for ~2 min (`checking: true`); the app retries.
+- Health check (background thread, every 30 min, ~4 min per run): a camera is listed only if its HLS stream is
+  H.264 (HEVC won't play in phone browsers), its newest segment downloads as real video, and the segment sequence
+  advances while we watch (playlist read twice, one segment apart). Frozen iTIC streams keep re-serving their last
+  seconds from days ago — those drop out. Stream down but still image OK → still image. Typically ~180 of ~310 pass
+  (most iTIC 'charlie' streams are frozen). After a deploy the list is empty for ~4 min (`checking: true`).
 - The clock burnt into the picture is the camera's own (often wrong); liveness comes from the check above.
 - BMA (Bangkok city) cameras: NOT included. cpudapp.bangkok.go.th/bmatraffic is behind a Cloudflare bot
   challenge (blocks automated access) and has no public API → needs official access from BMA's Traffic and

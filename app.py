@@ -1164,26 +1164,71 @@ def _http_get(url, timeout=8, limit=None):
         return r.status, r.headers.get("Content-Type", ""), r.read(limit) if limit else r.read()
 
 
-def _check_hls(url, prev_seq):
-    for _ in range(3):                                   # master playlist → variant → media playlist
+def _ts_video_codec(seg):
+    """Video codec of an MPEG-TS segment from its program map table: 'h264', 'hevc', or None."""
+    pmt_pids, types = set(), set()
+    for i in range(0, len(seg) - 187, 188):
+        pkt = seg[i:i + 188]
+        if pkt[0] != 0x47 or not pkt[1] & 0x40:                 # sync byte + payload unit start
+            continue
+        pid = ((pkt[1] & 0x1F) << 8) | pkt[2]
+        off = 4 + (1 + pkt[4] if pkt[3] & 0x20 else 0)          # skip adaptation field
+        if off >= 188:
+            continue
+        sec = pkt[off + 1 + pkt[off]:]                          # skip pointer field
+        if len(sec) < 12:
+            continue
+        slen = ((sec[1] & 0x0F) << 8) | sec[2]
+        if pid == 0 and sec[0] == 0x00:                         # PAT → PMT pids
+            for j in range(8, min(3 + slen - 4, len(sec) - 3), 4):
+                if (sec[j] << 8 | sec[j + 1]) != 0:
+                    pmt_pids.add(((sec[j + 2] & 0x1F) << 8) | sec[j + 3])
+        elif pid in pmt_pids and sec[0] == 0x02:                 # PMT → elementary stream types
+            j = 12 + (((sec[10] & 0x0F) << 8) | sec[11])
+            while j + 5 <= min(3 + slen - 4, len(sec)):
+                types.add(sec[j]); j += 5 + (((sec[j + 3] & 0x0F) << 8) | sec[j + 4])
+            break
+    return "h264" if 0x1B in types else "hevc" if 0x24 in types else None
+
+
+def _media_playlist(url):
+    """Follow a master playlist to its first variant; returns (url, seq, target_duration, segment_uris, codecs)."""
+    codecs = ""
+    for _ in range(3):
         st, _ct, body = _http_get(url, limit=200_000)
-        text = body.decode("utf-8", "replace")
-        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        lines = [ln.strip() for ln in body.decode("utf-8", "replace").splitlines() if ln.strip()]
         if st != 200 or not lines or lines[0] != "#EXTM3U":
-            return False, None
+            return None
         uris = [ln for ln in lines if not ln.startswith("#")]
-        if not uris:
-            return False, None
-        if any(ln.startswith("#EXT-X-STREAM-INF") for ln in lines):
+        inf = [ln for ln in lines if ln.startswith("#EXT-X-STREAM-INF")]
+        if inf and uris:
+            m = re.search(r'CODECS="([^"]+)"', inf[0]); codecs = m.group(1) if m else codecs
             url = urllib.parse.urljoin(url, uris[0]); continue
         seq = next((int(ln.split(":")[1]) for ln in lines if ln.startswith("#EXT-X-MEDIA-SEQUENCE:")), None)
-        st, _ct, seg = _http_get(urllib.parse.urljoin(url, uris[-1]), timeout=12, limit=64_000)
-        if st != 200 or len(seg) < 4_000 or seg[:1] != b"G":   # MPEG-TS packets start with 0x47 'G'
-            return False, seq
-        if prev_seq is not None and seq is not None and seq <= prev_seq:
-            return False, seq                                   # frozen: no new video since last check
-        return True, seq
-    return False, None
+        td = next((float(ln.split(":")[1]) for ln in lines if ln.startswith("#EXT-X-TARGETDURATION:")), 4.0)
+        return (url, seq, td, uris, codecs) if uris and seq is not None else None
+    return None
+
+
+def _check_hls(url, prev_seq=None):
+    """Live = playable H.264 whose segment sequence moves on while we watch (a frozen stream keeps
+    re-serving its last few seconds forever, often from days ago)."""
+    first = _media_playlist(url)
+    if not first:                                               # one retry for a network blip
+        time.sleep(2); first = _media_playlist(url)
+    if not first:
+        return False, None
+    murl, seq1, td, uris, codecs = first
+    if codecs and "avc1" not in codecs:
+        return False, seq1
+    st, _ct, seg = _http_get(urllib.parse.urljoin(murl, uris[-1]), timeout=12, limit=400_000)
+    if st != 200 or len(seg) < 4_000 or seg[:1] != b"G" or _ts_video_codec(seg) not in ("h264", None):
+        return False, seq1
+    time.sleep(min(max(td, 2.0) + 1.5, 25))                    # wait a bit over one segment
+    second = _media_playlist(murl)
+    if not second or second[1] <= seq1:
+        return False, seq1
+    return True, second[1]
 
 
 def _check_still(url):
@@ -1196,7 +1241,7 @@ def _check_camera(c):
     ok, seq = False, None
     try:
         if c["hls"]:
-            ok, seq = _check_hls(c["hls"], prev.get("seq") if prev.get("ok") is not None else None)
+            ok, seq = _check_hls(c["hls"])
         if not ok and c["img"]:
             ok = _check_still(c["img"])
             if ok:
@@ -1210,7 +1255,7 @@ def _check_camera(c):
 def _run_camera_checks(cams):
     from concurrent.futures import ThreadPoolExecutor
     try:
-        with ThreadPoolExecutor(max_workers=12) as pool:
+        with ThreadPoolExecutor(max_workers=24) as pool:   # mostly waiting on the network/sleep
             oks = list(pool.map(_check_camera, cams))
         live = [c for c, ok in zip(cams, oks) if ok]
         with _cam_lock:

@@ -1122,7 +1122,7 @@ def _tomtom_search(q, lat, lng, lang):
 # browser (HLS, CORS-enabled). Shown with credit to the camera owner and iTIC.
 CAMERA_FEED_URL = "https://camera.longdo.com/feed/?command=json"
 CAMERA_TTL = 30 * 60
-_cam_cache = {"at": 0, "data": []}
+_cam_cache = {"at": 0, "data": [], "live": [], "checked_at": None}
 _cam_lock = threading.Lock()
 
 
@@ -1147,21 +1147,101 @@ def _clean_camera(c):
             "hls": hls, "img": img if img.startswith("https://") else ""}
 
 
+# Health check: a camera is listed only if its stream is really live right now —
+#   HLS: playlist loads, its newest segment downloads, and the segment sequence has moved on since the
+#        previous check (so a frozen stream that keeps serving the same playlist drops out);
+#   still-image cameras: the image downloads as a real JPEG.
+# Checks run in a background thread every CAMERA_TTL; the endpoint never waits for them.
+_cam_health = {}          # camera id -> {"ok": bool, "seq": int|None, "at": ts}
+_cam_checking = threading.Event()
+
+
+def _http_get(url, timeout=8, limit=None):
+    req = urllib.request.Request(url, headers={"User-Agent": "GlubDD camera check (+https://glubdd.com)"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, r.headers.get("Content-Type", ""), r.read(limit) if limit else r.read()
+
+
+def _check_hls(url, prev_seq):
+    for _ in range(3):                                   # master playlist → variant → media playlist
+        st, _ct, body = _http_get(url, limit=200_000)
+        text = body.decode("utf-8", "replace")
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        if st != 200 or not lines or lines[0] != "#EXTM3U":
+            return False, None
+        uris = [ln for ln in lines if not ln.startswith("#")]
+        if not uris:
+            return False, None
+        if any(ln.startswith("#EXT-X-STREAM-INF") for ln in lines):
+            url = urllib.parse.urljoin(url, uris[0]); continue
+        seq = next((int(ln.split(":")[1]) for ln in lines if ln.startswith("#EXT-X-MEDIA-SEQUENCE:")), None)
+        st, _ct, seg = _http_get(urllib.parse.urljoin(url, uris[-1]), timeout=12, limit=64_000)
+        if st != 200 or len(seg) < 4_000 or seg[:1] != b"G":   # MPEG-TS packets start with 0x47 'G'
+            return False, seq
+        if prev_seq is not None and seq is not None and seq <= prev_seq:
+            return False, seq                                   # frozen: no new video since last check
+        return True, seq
+    return False, None
+
+
+def _check_still(url):
+    st, ct, body = _http_get(url, limit=400_000)
+    return st == 200 and ct.startswith("image/") and len(body) > 2_000 and body[:2] == b"\xff\xd8"
+
+
+def _check_camera(c):
+    prev = _cam_health.get(c["id"], {})
+    ok, seq = False, None
+    try:
+        if c["hls"]:
+            ok, seq = _check_hls(c["hls"], prev.get("seq") if prev.get("ok") is not None else None)
+        if not ok and c["img"]:
+            ok = _check_still(c["img"])
+            if ok:
+                c["hls"] = ""                                   # stream is down: show the still image
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        ok = False
+    _cam_health[c["id"]] = {"ok": ok, "seq": seq, "at": int(time.time())}
+    return ok
+
+
+def _run_camera_checks(cams):
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            oks = list(pool.map(_check_camera, cams))
+        live = [c for c, ok in zip(cams, oks) if ok]
+        with _cam_lock:
+            _cam_cache.update(live=live, checked_at=int(time.time()))
+        app.logger.info("camera check: %d of %d live", len(live), len(cams))
+    finally:
+        _cam_checking.clear()
+
+
 @app.route("/api/cameras")
 def cameras():
     now = time.time()
     with _cam_lock:
-        if now - _cam_cache["at"] > CAMERA_TTL or not _cam_cache["data"]:
-            try:
-                raw = _http_json(CAMERA_FEED_URL, timeout=20)
-                data = [x for x in (_clean_camera(c) for c in raw if isinstance(c, dict)) if x]
+        stale = now - _cam_cache["at"] > CAMERA_TTL or not _cam_cache["data"]
+    if stale:
+        try:
+            raw = _http_json(CAMERA_FEED_URL, timeout=20)
+            data = [x for x in (_clean_camera(c) for c in raw if isinstance(c, dict)) if x]
+            with _cam_lock:
                 if data:
                     _cam_cache.update(at=now, data=data)
-            except (urllib.error.URLError, TimeoutError, ValueError) as e:
-                app.logger.warning("camera feed failed: %s", e)
-                _cam_cache["at"] = now - CAMERA_TTL + 120   # retry in 2 min, keep the old list
-    resp = jsonify({"cameras": _cam_cache["data"]})
-    resp.headers["Cache-Control"] = "public, max-age=600"
+        except (urllib.error.URLError, TimeoutError, ValueError) as e:
+            app.logger.warning("camera feed failed: %s", e)
+            with _cam_lock:
+                _cam_cache["at"] = now - CAMERA_TTL + 120          # retry in 2 min, keep the old list
+        if _cam_cache["data"] and not _cam_checking.is_set():
+            _cam_checking.set()
+            threading.Thread(target=_run_camera_checks, args=([dict(c) for c in _cam_cache["data"]],), daemon=True).start()
+    with _cam_lock:
+        checked = _cam_cache.get("checked_at")
+        listed = _cam_cache["live"] if checked else []
+    resp = jsonify({"cameras": listed, "checked_at": checked, "checking": not checked})
+    resp.headers["Cache-Control"] = "public, max-age=300" if checked else "no-store"
     return resp
 
 

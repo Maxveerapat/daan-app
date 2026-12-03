@@ -105,6 +105,14 @@
     <div id="flagsList"></div>
   </div>
 
+  <details class="card" id="addCard" style="margin-bottom:12px">
+    <summary class="card-h" style="cursor:pointer"><div><h3>Add reports from sources</h3><div class="q">Owner only. Skips the 1 km check; shown to users as added by the GlubDD team.</div></div></summary>
+    <div class="q" style="margin:8px 0 6px">One report per line (paste from Google Sheets works). Columns: <b>lat, lng, type, place name, minutes ago, source, direction°</b> (last three optional).<br>
+      Types: general · motorbike · alcohol · truck · black_smoke · accident · roadwork · flood · blocked. Direction: 0 = north, 90 = east, 180 = south, 270 = west.</div>
+    <textarea id="bulkIn" rows="6" style="width:100%;font:13px ui-monospace,monospace;background:var(--card-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px" placeholder="13.7563, 100.5018, alcohol, ถ.ราชดำเนินกลาง, 20, เพจ FB ด่านกรุงเทพ, 90"></textarea>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" onclick="bulkAdd()">Add reports</button><span class="q" id="bulkOut"></span></div>
+  </details>
+
   <div class="kpis" id="kpis"></div>
 
   <div class="card main">
@@ -335,6 +343,23 @@ async function resolveFlag(id, action) {
   loadFlags();
 }
 loadFlags();
+
+/* ---------- bulk add from verified sources ---------- */
+async function bulkAdd() {
+  const lines = document.getElementById("bulkIn").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const reports = lines.filter(l => !/^lat\b/i.test(l)).map(l => {
+    const c = (l.includes("\t") ? l.split("\t") : l.split(",")).map(x => x.trim());
+    return { lat: c[0], lng: c[1], type: c[2], label: c[3], minutes_ago: c[4] || 0, source_name: c[5] || "", heading: c[6] ?? "" };
+  });
+  if (!reports.length) return;
+  const out = document.getElementById("bulkOut"); out.textContent = "Adding…";
+  const js = await fetch(`/api/admin/reports?token=${encodeURIComponent(ADMIN_TOKEN)}`, { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reports }) }).then(r => r.json()).catch(() => null);
+  if (!js || !js.results) { out.textContent = "Failed"; return; }
+  const ok = js.results.filter(r => r.ok), bad = js.results.filter(r => !r.ok);
+  out.textContent = `${ok.length} added (${ok.filter(r => r.merged).length} merged into existing)` + (bad.length ? ` · ${bad.length} skipped: ` + bad.map(b => `row ${b.row} ${b.error}`).join(", ") : "");
+  if (!bad.length) document.getElementById("bulkIn").value = "";
+}
 </script>
 </body>
 </html>

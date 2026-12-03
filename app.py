@@ -216,7 +216,7 @@ STATS_TOKEN = os.environ.get("STATS_TOKEN", "").strip()
 TZ_OFFSET = 7 * 3600   # report days in Bangkok time
 
 
-EVENT_KINDS = {"place_save", "report_open", "route_search", "nav_google", "nav_apple", "detail_open", "share",
+EVENT_KINDS = {"tour_shown", "tour_done", "tour_skip", "place_save", "report_open", "route_search", "nav_google", "nav_apple", "detail_open", "share",
                "install_shown", "install_click", "installed", "filter", "lang", "theme"}
 
 
@@ -566,33 +566,22 @@ def _rate_limited():
     return len(hits) >= n
 
 
-@app.route("/api/checkpoints", methods=["POST"])
-def add_checkpoint():
-    data = request.get_json(force=True)
-    try:
-        lat, lng = float(data["lat"]), float(data["lng"])
-        ulat, ulng = float(data["user_lat"]), float(data["user_lng"])
-    except (KeyError, TypeError, ValueError):
-        return jsonify({"ok": False, "error": "need_gps"}), 400
-    label = (data.get("label") or "").strip()[:80] or "ไม่ระบุตำแหน่ง"
-    typ = (data.get("type") or "").strip()
-    typ = LEGACY_TYPES.get(typ, typ)
-    if typ not in TYPE_CODES or typ in RETIRED_TYPES:
-        typ = "general"
+def _clean_type(t):
+    t = LEGACY_TYPES.get((t or "").strip(), (t or "").strip())
+    return t if t in TYPE_CODES and t not in RETIRED_TYPES else "general"
 
+
+def _clean_heading(h):
     try:
-        heading = float(data["heading"]) % 360 if data.get("heading") is not None else None
+        return float(h) % 360 if h not in (None, "") else None
     except (TypeError, ValueError):
-        heading = None
+        return None
 
-    if _rate_limited():
-        return jsonify({"ok": False, "error": "rate_limited"}), 429
-    if haversine_m(lat, lng, ulat, ulng) > REPORT_MAX_DIST_M:
-        return jsonify({"ok": False, "error": "too_far"}), 400
-    _recent_reports.setdefault(_client_id(), []).append(time.time())
 
+def _save_report(db, lat, lng, label, typ, heading, seen_at, source="user", source_name=None):
+    """Merge into a matching active report (same category, same spot/direction) or create a new one.
+    Returns (report_id, merged)."""
     now = int(time.time())
-    db = get_db()
     # Grouping: reports from any users of the same category (checkpoint vs incident) within
     # DEDUP_RADIUS_M of an active report are the same thing → merge into the nearest one and count
     # the new report as a confirmation (ยืนยัน). Each device confirms a given report at most once.
@@ -612,28 +601,96 @@ def add_checkpoint():
     if cands:
         row = cands[0][1]
         device = _device_id() or _client_id()
-        seen = db.execute("SELECT 1 FROM votes WHERE report_id = ? AND device_id = ?", (row["id"], device)).fetchone()
-        if row["reporter_device"] == device or seen:
-            db.execute("UPDATE checkpoints SET last_confirmed_at=? WHERE id=?", (now, row["id"]))
+        voted = db.execute("SELECT 1 FROM votes WHERE report_id = ? AND device_id = ?", (row["id"], device)).fetchone()
+        last = max(row["last_confirmed_at"], seen_at)
+        if row["reporter_device"] == device or voted:
+            db.execute("UPDATE checkpoints SET last_confirmed_at=? WHERE id=?", (last, row["id"]))
         else:
             db.execute(
                 "UPDATE checkpoints SET last_confirmed_at=?, confirms=confirms+1, reports=reports+1, dismisses=0 WHERE id=?",
-                (now, row["id"]),
+                (last, row["id"]),
             )
             db.execute("INSERT INTO votes (report_id, device_id, still_there, created_at) VALUES (?,?,?,?)", (row["id"], device, True, now))
-        log_event(db, "report", meta={"type": typ, "cat": cat, "merged": True, "lat": round(lat, 3), "lng": round(lng, 3)})
+        log_event(db, "report", meta={"type": typ, "cat": cat, "merged": True, "src": source, "lat": round(lat, 3), "lng": round(lng, 3)})
         log_submission(db, "report_merged", row["id"])
-        db.commit()
-        return jsonify({"ok": True, "merged": True, "id": row["id"]})
-
+        return row["id"], True
     new_id = db.insert(
-        "INSERT INTO checkpoints (lat,lng,label,type,reported_at,last_confirmed_at,reporter_device,heading) VALUES (?,?,?,?,?,?,?,?)",
-        (lat, lng, label, typ, now, now, _device_id(), heading),
+        "INSERT INTO checkpoints (lat,lng,label,type,reported_at,last_confirmed_at,reporter_device,heading,source,source_name) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (lat, lng, label, typ, seen_at, seen_at, _device_id(), heading, source, source_name),
     )
-    log_event(db, "report", meta={"type": typ, "cat": cat, "merged": False, "lat": round(lat, 3), "lng": round(lng, 3)})
-    log_submission(db, "report", new_id)
+    log_event(db, "report", meta={"type": typ, "cat": cat, "merged": False, "src": source, "lat": round(lat, 3), "lng": round(lng, 3)})
+    log_submission(db, "report_admin" if source == "admin" else "report", new_id)
+    return new_id, False
+
+
+def _admin_seen_at(minutes_ago):
+    """Admin reports carry when the source saw it (0–240 minutes ago); never in the future."""
+    try:
+        m = max(0, min(240, int(float(minutes_ago or 0))))
+    except (TypeError, ValueError):
+        m = 0
+    return int(time.time()) - m * 60
+
+
+@app.route("/api/checkpoints", methods=["POST"])
+def add_checkpoint():
+    data = request.get_json(force=True)
+    # Admin (owner) reports come from verified outside sources, so they skip the "reporter must be
+    # within 1 km" check and the rate limit, and are labelled source='admin' with the source name.
+    admin = _admin_allowed()
+    try:
+        lat, lng = float(data["lat"]), float(data["lng"])
+        if not admin:
+            ulat, ulng = float(data["user_lat"]), float(data["user_lng"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"ok": False, "error": "need_gps"}), 400
+    label = (data.get("label") or "").strip()[:80] or "ไม่ระบุตำแหน่ง"
+    typ = _clean_type(data.get("type"))
+    heading = _clean_heading(data.get("heading"))
+    if not admin:
+        if _rate_limited():
+            return jsonify({"ok": False, "error": "rate_limited"}), 429
+        if haversine_m(lat, lng, ulat, ulng) > REPORT_MAX_DIST_M:
+            return jsonify({"ok": False, "error": "too_far"}), 400
+        _recent_reports.setdefault(_client_id(), []).append(time.time())
+    db = get_db()
+    if admin:
+        rid, merged = _save_report(db, lat, lng, label, typ, heading, _admin_seen_at(data.get("minutes_ago")),
+                                   "admin", (str(data.get("source_name") or "").strip()[:80] or None))
+    else:
+        rid, merged = _save_report(db, lat, lng, label, typ, heading, int(time.time()))
     db.commit()
-    return jsonify({"ok": True, "merged": False, "id": new_id})
+    return jsonify({"ok": True, "merged": merged, "id": rid})
+
+
+@app.route("/api/admin/check")
+def admin_check():
+    return jsonify({"admin": _admin_allowed()}), (200 if _admin_allowed() else 403)
+
+
+@app.route("/api/admin/reports", methods=["POST"])
+def admin_bulk_reports():
+    """Bulk add from verified sources: {"reports":[{lat,lng,type,label,minutes_ago,source_name,heading}]}."""
+    if not _admin_allowed():
+        return jsonify({"error": "forbidden"}), 403
+    items = (request.get_json(silent=True) or {}).get("reports") or []
+    db = get_db()
+    out = []
+    for i, it in enumerate(items[:200]):
+        try:
+            lat, lng = float(it["lat"]), float(it["lng"])
+            if not (5 <= lat <= 21 and 97 <= lng <= 106):      # roughly Thailand
+                raise ValueError("outside Thailand")
+        except (KeyError, TypeError, ValueError) as e:
+            out.append({"row": i + 1, "ok": False, "error": str(e) or "bad lat/lng"}); continue
+        rid, merged = _save_report(db, lat, lng, (str(it.get("label") or "").strip()[:80] or "ไม่ระบุตำแหน่ง"),
+                                   _clean_type(it.get("type")), _clean_heading(it.get("heading")),
+                                   _admin_seen_at(it.get("minutes_ago")), "admin",
+                                   (str(it.get("source_name") or "").strip()[:80] or None))
+        out.append({"row": i + 1, "ok": True, "id": rid, "merged": merged})
+    db.commit()
+    return jsonify({"results": out})
 
 
 @app.route("/api/checkpoints/<int:cid>/flip", methods=["POST"])

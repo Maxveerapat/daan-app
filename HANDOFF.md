@@ -90,6 +90,16 @@ were `cp`'d over. **When you run it yourself from a normal terminal, this doesn'
   (like the original "ด่าน" app); the map, routing and route counts are the paid features.
   Not built yet — no auth/payments exist. Gate should be server-enforced when added.
 
+## 0e. No fake data: owner seeding + first-run tutorial (Dec 2026)
+- Demo data must never run in production (`SEED_DEMO` unset on the production blueprint).
+- **Admin mode:** open `/?admin=<STATS_TOKEN>` once on a phone (the token is stored on that device, removed from the URL).
+  Reports then skip the 1 km / rate-limit checks and take a source, "seen X min ago" and direction; they are saved with
+  `source='admin'` and shown as "added by the GlubDD team from a checked source". Tap the Admin badge in the report sheet to leave.
+- **Bulk add:** /stats → "Add reports from sources": one line per report `lat, lng, type, place, minutes ago, source, direction°`
+  (`POST /api/admin/reports`). Same merge rules as user reports.
+- **Tutorial:** 4 slides on first visit (`gd-tour`), skippable, swipeable. Location is requested only after it closes;
+  finishing it also counts as seeing the privacy notice. Events: tour_shown / tour_done / tour_skip.
+
 ## 0d. Production stack and TomTom-only routing (Dec 2026)
 - **Routing and place search use TomTom only.** OpenRouteService, the public OSRM server, Photon and Nominatim were removed
   (their free tiers don't allow production/commercial use). Report pins are no longer snapped to the carriageway (that used OSRM).

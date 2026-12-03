@@ -261,6 +261,33 @@
   .chip-link::after { content: "›"; color: var(--muted); font-size: 20px; line-height: 1; }
   .sg-quota { padding: 4px 8px 8px; } .sg-quota .safe-note { margin: 4px 0 0; }
   .safe-note.quota i { color: var(--amber, #B86E00); }
+  .admin-badge { display: none; margin-left: 8px; vertical-align: 3px; border: none; background: #E5484D; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; }
+  body.admin .admin-badge { display: inline-block; }
+  .admin-box { display: none; background: color-mix(in srgb, #E5484D 8%, var(--s1)); border: 1px dashed color-mix(in srgb, #E5484D 45%, transparent); border-radius: 14px; padding: 10px; margin: 0 0 8px; }
+  body.admin .admin-box { display: block; }
+  body.admin #sideRow, body.admin #dirRow { display: none !important; }
+  .admin-box input, .admin-box select { width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--sheet); color: var(--text); font: 14px inherit; font-family: inherit; padding: 0 10px; }
+  .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .admin-grid label span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .dt-src { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  /* first-run tutorial */
+  #tour { position: fixed; inset: 0; z-index: 3500; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); }
+  #tour.on { display: flex; }
+  .tr-card { position: relative; width: 100%; max-width: 480px; background: var(--sheet); border-radius: 30px 30px 0 0; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); overflow: hidden; }
+  @media (min-width: 700px) { #tour { align-items: center; } .tr-card { border-radius: 30px; } }
+  .tr-skip { position: absolute; top: 14px; right: 14px; z-index: 2; border: none; background: var(--s1); color: var(--muted); font: 600 13.5px inherit; font-family: inherit; padding: 8px 14px; border-radius: 999px; }
+  .tr-track { display: flex; transition: transform .3s cubic-bezier(.32,.72,0,1); }
+  .tr-slide { flex: 0 0 100%; text-align: center; padding: 26px 6px 6px; }
+  .tr-art { width: 112px; height: 112px; margin: 0 auto 16px; border-radius: 32px; background: var(--s1); display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .tr-art span { display: inline-flex; width: 40px; height: 40px; } .tr-art span svg { width: 100%; height: 100%; }
+  .tr-art .c-cp { color: var(--cp-ic); } .tr-art .c-inc { color: var(--inc-ic); } .tr-art .c-b { color: var(--blue-t); }
+  .tr-slide h2 { font-size: 21px; font-weight: 700; margin: 0 0 6px; }
+  .tr-slide p { font-size: 14.5px; color: var(--muted); line-height: 1.55; margin: 0 auto; max-width: 340px; }
+  .tr-legal { font-size: 12.5px !important; margin-top: 10px !important; } .tr-legal a { color: var(--blue); font-weight: 600; text-decoration: none; }
+  .tr-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+  .tr-dots { display: flex; gap: 6px; } .tr-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); transition: width .2s; }
+  .tr-dots i.on { width: 20px; border-radius: 4px; background: var(--blue); }
+  .tr-next { border: none; background: var(--blue); color: #fff; font: 700 15px inherit; font-family: inherit; height: 46px; padding: 0 24px; border-radius: 999px; }
   .safe-note { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--s1); }
   .safe-note i { width: 20px; height: 20px; flex-shrink: 0; color: var(--blue); margin-top: 1px; }
   .safe-note i svg { width: 100%; height: 100%; }
@@ -722,7 +749,7 @@
   <div id="sheet">
     <div id="sheetBody">
       <div class="drag-zone" id="sheetDrag"><div class="grabber"></div>
-      <div class="sh-head"><h2 data-i18n="sheetTitle"></h2><button class="sh-x" onclick="closeSheet()" aria-label="Close">✕</button></div></div>
+      <div class="sh-head"><h2><span data-i18n="sheetTitle"></span><button class="admin-badge" onclick="exitAdmin()" data-i18n="adminBadge"></button></h2><button class="sh-x" onclick="closeSheet()" aria-label="Close">✕</button></div></div>
       <!-- Stepper (type → location → photo): one step open at a time; finished steps collapse to a ✓ summary and can be reopened. -->
       <div class="steps">
         <section class="step" data-step="type">
@@ -748,6 +775,14 @@
                 <div class="seg side-seg"><button id="sideSame" onclick="setSide('same')" data-i18n="sideSame"></button><button id="sideOpp" onclick="setSide('opp')" data-i18n="sideOpp"></button></div></div>
               <div class="side-row" id="dirRow"><span class="side-q" id="dirTxt"></span>
                 <button class="btn-dark dir-btn" onclick="startCompass()" data-i18n="setDir"></button></div>
+              <div class="admin-box">
+                <input id="adCoords" data-i18n-ph="adCoordsPh" oninput="adminGoCoords()">
+                <div class="admin-grid">
+                  <label><span data-i18n="adDir"></span><select id="adDir"></select></label>
+                  <label><span data-i18n="adSeen"></span><select id="adSeen"></select></label>
+                </div>
+                <input id="adSource" maxlength="80" data-i18n-ph="adSourcePh">
+              </div>
               <input id="labelInput" data-i18n-ph="placePh"></div>
           </div>
         </section>
@@ -789,6 +824,11 @@
     <button id="ibGo" data-i18n="installGo"></button><button id="ibX" aria-label="Close">✕</button></div>
   <div id="legalBar" role="dialog" aria-live="polite"><div class="lb-txt"><b data-i18n="lbT"></b><span id="lbBody"></span></div><button id="lbOk" data-i18n="lbOk"></button></div>
 </main>
+<div id="tour" role="dialog" aria-modal="true"><div class="tr-card">
+  <button class="tr-skip" onclick="endTour(false)" data-i18n="tourSkip"></button>
+  <div class="tr-track" id="trTrack"></div>
+  <div class="tr-foot"><div class="tr-dots" id="trDots"></div><button class="tr-next" id="trNext" onclick="tourNext()"></button></div>
+</div></div>
 <div id="flagDlg" onclick="if(event.target===this)closeFlag()"><div class="fd">
   <h2 data-i18n="flagT"></h2><div class="fd-sub" data-i18n="flagSub"></div>
   <div id="fdOpts"></div>
@@ -838,6 +878,15 @@ const I18N = {
     quotaRouteSub: "นำทางด้วยแอปแผนที่ของคุณ",
     quotaSearchT: "วันนี้ค้นหาสถานที่ครบโควต้าฟรีแล้ว", quotaSearchS: t => `ใช้ได้อีกครั้ง ${t} น. แตะบนแผนที่เพื่อปักหมุดปลายทางแทน`,
     quotaSearchPlaceT: "วันนี้ค้นหาสถานที่ครบโควต้าฟรีแล้ว", quotaSearchPlaceS: t => `ใช้ได้อีกครั้ง ${t} น. เลื่อนแผนที่เพื่อวางหมุดแทน`,
+    tourSkip: "ข้าม", tourStart: "เริ่มใช้งาน",
+    tour1T: "ดูจุดตรวจและเหตุบนถนนใกล้คุณ", tour1P: "ข้อมูลจากคนที่ขับผ่านจริง สีบอกความสด: แดง ไม่เกิน 1 ชม. · ส้ม 1–3 ชม. · เทา เกิน 3 ชม.",
+    tour2T: "วางแผนเส้นทาง", tour2P: "ใส่ปลายทาง ดูว่าแต่ละเส้นทางมีจุดตรวจหรือเหตุอะไรบ้าง แล้วนำทางต่อด้วย Google Maps หรือ Apple Maps",
+    tour3T: "ช่วยกันแจ้ง", tour3P: "เห็นจุดตรวจหรือเหตุ? แจ้งได้ในไม่กี่แตะ และกด “ยังอยู่” หรือ “ไม่อยู่แล้ว” ให้ข้อมูลสดเสมอ",
+    tour4T: "ปลอดภัยไว้ก่อน", tour4P: "อย่าใช้แอปขณะขับรถ ให้ผู้โดยสารใช้หรือจอดก่อน และดื่มไม่ขับ",
+    tourLegal: (a, b) => `เราใช้ตำแหน่งของคุณเพื่อแสดงแผนที่และรับรายงาน ไม่ต้องสมัครสมาชิก · ${a} · ${b}`,
+    adminBadge: "ผู้ดูแล", adminExit: "ออกจากโหมดผู้ดูแลบนเครื่องนี้?", adminBad: "ลิงก์ผู้ดูแลไม่ถูกต้อง",
+    adCoordsPh: "วางพิกัดหรือลิงก์ Google Maps (ไม่บังคับ)", adDir: "ทิศทางการเดินรถ", adDirNone: "ไม่ระบุ", adSeen: "พบเมื่อ", adNow: "ตอนนี้",
+    minAgoShort: m => `${m} นาทีที่แล้ว`, adSourcePh: "แหล่งที่มา เช่น เพจ FB, กลุ่ม LINE", byTeam: "เพิ่มโดยทีม GlubDD จากแหล่งข้อมูลที่ตรวจสอบแล้ว",
     noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง จุดตรวจช่วยลดอุบัติเหตุจากเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน จุดตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
     lastL: "ยืนยันล่าสุด", reportsL: "รายงานรวม", timesN: n => `${n} ครั้ง`, distL: "ห่างจากคุณ",
     openG: "เปิด Google Maps", openA: "เปิด Apple Maps", routeTitle: "เส้นทาง",
@@ -904,6 +953,15 @@ const I18N = {
     quotaRouteSub: "Navigate with your maps app",
     quotaSearchT: "Today's free search limit is used up", quotaSearchS: t => `Back at ${t}. Tap the map to drop a pin as your destination instead.`,
     quotaSearchPlaceT: "Today's free search limit is used up", quotaSearchPlaceS: t => `Back at ${t}. Move the map to place the pin instead.`,
+    tourSkip: "Skip", tourStart: "Get started",
+    tour1T: "See checkpoints and road incidents near you", tour1P: "Shared by people driving past. Colour shows how fresh: red under 1 hr · orange 1–3 hrs · grey over 3 hrs.",
+    tour2T: "Plan your route", tour2P: "Enter a destination, see what's on each route, then navigate with Google Maps or Apple Maps.",
+    tour3T: "Help each other", tour3P: "Seen a checkpoint or incident? Report it in a few taps, and tap “Still there” or “Gone” to keep things fresh.",
+    tour4T: "Safety first", tour4P: "Don't use the app while driving — let a passenger, or stop first. And don't drink and drive.",
+    tourLegal: (a, b) => `We use your location for the map and reports. No account needed. · ${a} · ${b}`,
+    adminBadge: "Admin", adminExit: "Leave admin mode on this device?", adminBad: "Admin link isn't valid",
+    adCoordsPh: "Paste coordinates or a Google Maps link (optional)", adDir: "Direction of travel", adDirNone: "Not set", adSeen: "Seen", adNow: "Now",
+    minAgoShort: m => `${m} min ago`, adSourcePh: "Source, e.g. Facebook page, LINE group", byTeam: "Added by the GlubDD team from a checked source",
     noDrinkT: "Don't drink and drive", noDrinkR: "Thanks for reporting. Checkpoints help prevent drink-driving crashes.", noDrinkS: "If you've been drinking, let someone else drive or take a ride home. Checkpoints keep everyone safe.", secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
     lastL: "Last seen", reportsL: "Reports merged", timesN: n => `${n}`, distL: "Away",
     openG: "Open Google Maps", openA: "Open Apple Maps", routeTitle: "Route",
@@ -1016,6 +1074,8 @@ function applyLang() {
   renderCatBars();
   renderPlaces();
   renderLegalText();
+  renderAdminBox();
+  if ($("tour").classList.contains("on")) renderTour();
   if ($("flagDlg").classList.contains("on")) renderFlagOpts();
   if ($("sheet").classList.contains("open")) { renderSteps(); renderDir(); }
   baseMaps.forEach(setMapLabels);
@@ -1094,7 +1154,42 @@ function deviceId() {
   }
   return id;
 }
-function apiHeaders() { return { "Content-Type": "application/json", "X-Device-Id": deviceId() }; }
+function apiHeaders() {
+  const h = { "Content-Type": "application/json", "X-Device-Id": deviceId() };
+  if (adminToken) h["X-Admin-Token"] = adminToken;
+  return h;
+}
+/* ---------- admin (owner) mode ----------
+   Open the app once with /?admin=<STATS_TOKEN> on your phone. Reports you add then skip the
+   "within 1 km of you" check (you add them from verified sources), carry the source name and when it
+   was seen, and are shown to users as added by the GlubDD team. Tap the "Admin" badge to leave. */
+let adminToken = null;
+(() => {
+  const u = new URL(location.href), q = u.searchParams.get("admin");
+  try { if (q) localStorage.setItem("gd-admin", q); adminToken = localStorage.getItem("gd-admin"); } catch (e) { adminToken = q; }
+  if (q) { u.searchParams.delete("admin"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+})();
+const isAdmin = () => !!adminToken;
+async function verifyAdmin() {
+  if (!adminToken) return;
+  const ok = await fetch("/api/admin/check", { headers: apiHeaders() }).then(r => r.ok).catch(() => true);
+  if (!ok) { exitAdmin(true); toast(t("adminBad")); return; }
+  document.body.classList.add("admin");
+}
+function exitAdmin(silent) {
+  if (!silent && !confirm(t("adminExit"))) return;
+  try { localStorage.removeItem("gd-admin"); } catch (e) {}
+  adminToken = null; document.body.classList.remove("admin"); renderSteps && renderSteps();
+}
+function renderAdminBox() {
+  const dirs = COMPASS[lang];
+  $("adDir").innerHTML = `<option value="">${t("adDirNone")}</option>` + dirs.map((d, i) => `<option value="${i * 45}">${d}</option>`).join("");
+  $("adSeen").innerHTML = [0, 15, 30, 60, 120, 180].map(m => `<option value="${m}">${m ? t("minAgoShort", m) : t("adNow")}</option>`).join("");
+}
+function adminGoCoords() {
+  const v = $("adCoords").value, m = v.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/);
+  if (m && pickMap) { pickMap.setView([+m[1], +m[2]], 17); }
+}
 
 /* ---------- basemap ----------
    OpenFreeMap vector tiles (free, no API key) rendered by MapLibre inside Leaflet.
@@ -1666,7 +1761,7 @@ function openDetail(id) {
   const stale = cp.age_minutes > 180;
   $("pv-detail").innerHTML = `
     <div class="dt-head">${tileHtml(cp, true)}
-      <div class="main"><h2>${esc(labelName(cp.label))}</h2><div class="dt-sub">${catTag(cp)}${esc(typeName(cp.type))}</div></div>
+      <div class="main"><h2>${esc(labelName(cp.label))}</h2><div class="dt-sub">${catTag(cp)}${esc(typeName(cp.type))}</div>${cp.source === "admin" ? `<div class="dt-src">${t("byTeam")}${cp.source_name ? " · " + esc(cp.source_name) : ""}</div>` : ""}</div>
       <button class="ibtn" onclick="closeDetail()" aria-label="Close">✕</button></div>
     <div class="stats">
       <div class="st"><i style="color:${pinColor(cp)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><b>${agoText(cp.age_minutes)}</b><span>${t("lastL")}</span></div>
@@ -2356,7 +2451,7 @@ function renderSteps() {
   $("backBtn").textContent = step === 0 ? t("cancel") : t("back");
   $("nextBtn").textContent = step === last ? "＋ " + t("submit") : t("next");
   // Pin must be within REPORT_MAX_M of where the reporter actually is (server enforces it too).
-  const far = reportPos && pickMap && haversineM(reportPos, [pickMap.getCenter().lat, pickMap.getCenter().lng]) > REPORT_MAX_M;
+  const far = !isAdmin() && reportPos && pickMap && haversineM(reportPos, [pickMap.getCenter().lat, pickMap.getCenter().lng]) > REPORT_MAX_M;
   $("pickHint").textContent = far ? t("tooFar") : t("pickHint");
   $("pickHint").classList.toggle("warn", !!far);
   $("sheetBody").classList.toggle("tall", STEPS[step] === "where" || STEPS[step] === "photo");
@@ -2495,7 +2590,7 @@ function closeSheet() {
 async function submitReport() {
   if (PHOTO_ON && !photoData) return toast(t("needPhoto"));
   if (PHOTO_ON && !photoOk) return toast(t("photoBad"));
-  if (!reportPos) return toast(t("needGps"));
+  if (!reportPos && !isAdmin()) return toast(t("needGps"));
   const c = pickMap.getCenter();
   $("nextBtn").disabled = true;
   toast(t("verifying"));
@@ -2505,7 +2600,9 @@ async function submitReport() {
       method: "POST", headers: apiHeaders(),
       body: JSON.stringify({
         lat: c.lat, lng: c.lng, type: selType, label: $("labelInput").value,
-        user_lat: reportPos[0], user_lng: reportPos[1], heading: reportHeading(),
+        user_lat: reportPos ? reportPos[0] : null, user_lng: reportPos ? reportPos[1] : null,
+        heading: isAdmin() ? ($("adDir").value === "" ? null : +$("adDir").value) : reportHeading(),
+        ...(isAdmin() ? { minutes_ago: +$("adSeen").value, source_name: $("adSource").value.trim() } : {}),
       })
     });
     js = await res.json();
@@ -2516,7 +2613,7 @@ async function submitReport() {
     return toast(t(msg || "sendErr"));
   }
   closeSheet();
-  $("labelInput").value = "";
+  $("labelInput").value = ""; $("adCoords").value = ""; $("adSource").value = "";
   toast(js.merged ? t("merged") : t("sent"));
   loadCheckpoints();
 }
@@ -2704,16 +2801,57 @@ $("ibGo").onclick = async () => {
   installEvt = null;
   hideInstall();
 };
+/* ---------- first-run tutorial (once per device, skippable) ----------
+   Shown before the app asks for location. Finishing it also counts as seeing the privacy notice
+   (its last slide states how location is used and links the privacy notice and terms). */
+const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
+const ICON_ROUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5.8"/></svg>';
+let tourI = 0;
+const TOUR = () => [
+  { art: `<span class="c-cp">${PIN_SIREN}</span><span class="c-inc">${PIN_WARN}</span>`, h: t("tour1T"), p: t("tour1P") },
+  { art: `<span class="c-b">${ICON_ROUTE}</span>`, h: t("tour2T"), p: t("tour2P") },
+  { art: `<span class="c-b">${ICON_PLUS}</span>`, h: t("tour3T"), p: t("tour3P") },
+  { art: `<span class="c-b">${ICON_NODRINK}</span>`, h: t("tour4T"), p: t("tour4P"),
+    legal: t("tourLegal", `<a href="${legalUrl("privacy")}">${t("privacy")}</a>`, `<a href="${legalUrl("terms")}">${t("terms")}</a>`) },
+];
+function tourSeen() { try { return localStorage.getItem("gd-tour") === "1"; } catch (e) { return true; } }
+function renderTour() {
+  const sl = TOUR();
+  $("trTrack").innerHTML = sl.map(x => `<div class="tr-slide"><div class="tr-art">${x.art}</div><h2>${x.h}</h2><p>${x.p}</p>${x.legal ? `<p class="tr-legal">${x.legal}</p>` : ""}</div>`).join("");
+  $("trTrack").style.transform = `translateX(${-100 * tourI}%)`;
+  $("trDots").innerHTML = sl.map((_, i) => `<i class="${i === tourI ? "on" : ""}"></i>`).join("");
+  $("trNext").textContent = tourI === sl.length - 1 ? t("tourStart") : t("next");
+}
+function showTour() { tourI = 0; renderTour(); $("tour").classList.add("on"); track("tour_shown"); }
+function tourNext() { if (tourI < TOUR().length - 1) { tourI++; renderTour(); } else endTour(true); }
+function endTour(finished) {
+  $("tour").classList.remove("on");
+  try { localStorage.setItem("gd-tour", "1"); if (finished) localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {}
+  track(finished ? "tour_done" : "tour_skip", { at: tourI + 1 });
+  locate();                                   // ask for location only after the user knows why
+  setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1200);
+}
+(() => {                                      // swipe between slides
+  let x0 = null;
+  $("tour").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  $("tour").addEventListener("touchend", e => {
+    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (dx < -40) tourNext(); else if (dx > 40 && tourI > 0) { tourI--; renderTour(); }
+  });
+})();
+
 // First visit (or after the privacy notice / terms change): show the notice instead of the install prompt.
-setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1500);
+if (tourSeen()) setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1500);
+else setTimeout(showTour, 600);
 
 (() => { const u = new URL(location.href); if (u.searchParams.has("_")) { u.searchParams.delete("_"); history.replaceState(null, "", u.pathname + u.search + u.hash); } })();
 initMaps();
 applyTheme(document.documentElement.dataset.theme || "light");
 applyLang();
-locate();
+if (tourSeen()) locate();
 loadCheckpoints();
 loadQuota();
+verifyAdmin();
 setInterval(loadCheckpoints, 60000);
 </script>
 </body>

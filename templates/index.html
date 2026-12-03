@@ -2925,14 +2925,21 @@ function track(kind, meta) {
 // browser's own install dialog. iPhone/iPad can't be installed from a web page, so Safari users get the
 // shortest possible instruction instead. Other browsers see nothing. Closing it hides it until the next page load;
 // it keeps coming back until the app is installed. "ติดตั้งแอป" in the list footer opens it any time.
-let installEvt = null;
+let installEvt = null, installT = null;
 let installClosed = false;                  // ✕ hides it until the page is reloaded
 function installSnoozed() { return installClosed; }
-const canInstall = () => !IS_STANDALONE && (!!installEvt || IS_IOS);
+// Already installed? The installed app and the browser share storage on Android, so the app marks itself;
+// Chrome can also tell us directly (getInstalledRelatedApps + related_applications in the manifest).
+// iPhone keeps the home-screen app's storage separate from Safari, so there it can't be detected.
+const installedFlag = () => { try { return localStorage.getItem("gd-installed") === "1"; } catch (e) { return false; } };
+function markInstalled() { try { localStorage.setItem("gd-installed", "1"); } catch (e) {} if (installT !== undefined) hideInstall(); }
+if (IS_STANDALONE) { try { localStorage.setItem("gd-installed", "1"); } catch (e) {} }
+if (!IS_STANDALONE && navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps()
+  .then(apps => { if (apps && apps.length) { markInstalled(); if (typeof renderFeed === "function") renderFeed(); } }).catch(() => {});
+const canInstall = () => !IS_STANDALONE && !installedFlag() && (!!installEvt || IS_IOS);
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; maybeShowInstall(); if (typeof renderFeed === "function") renderFeed(); });
-window.addEventListener("appinstalled", () => { track("installed"); installEvt = null; hideInstall(); });
+window.addEventListener("appinstalled", () => { track("installed"); installEvt = null; markInstalled(); });
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-let installT = null;
 function renderInstall() {
   $("ibHow").innerHTML = installEvt ? t("installAndroid") : t("installIOS", `<span class="ib-share">${ICON_SHARE}</span>`);
   $("ibGo").textContent = t("installGo");
@@ -2942,6 +2949,7 @@ function hideInstall() { $("installBar").classList.remove("on"); clearTimeout(in
 function maybeShowInstall(force) {
   if (IS_STANDALONE || (!force && (installSnoozed() || !legalAcked())) || $("installBar").classList.contains("on")) return;
   if (!installEvt && !IS_IOS) return;                 // no one-tap install possible here
+  if (installedFlag()) return;                        // already on the home screen
   renderInstall();
   $("installBar").classList.add("on");
   track("install_shown", { native: !!installEvt });

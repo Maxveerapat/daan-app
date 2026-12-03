@@ -2802,8 +2802,7 @@ $("ibGo").onclick = async () => {
   hideInstall();
 };
 /* ---------- first-run tutorial (once per device, skippable) ----------
-   Shown before the app asks for location. Finishing it also counts as seeing the privacy notice
-   (its last slide states how location is used and links the privacy notice and terms). */
+   Shown before the app asks for location; the privacy notice bar follows it on first visit. */
 const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
 const ICON_ROUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5.8"/></svg>';
 let tourI = 0;
@@ -2811,8 +2810,6 @@ const TOUR = () => [
   { art: `<span class="c-cp">${PIN_SIREN}</span><span class="c-inc">${PIN_WARN}</span>`, h: t("tour1T"), p: t("tour1P") },
   { art: `<span class="c-b">${ICON_ROUTE}</span>`, h: t("tour2T"), p: t("tour2P") },
   { art: `<span class="c-b">${ICON_PLUS}</span>`, h: t("tour3T"), p: t("tour3P") },
-  { art: `<span class="c-b">${ICON_NODRINK}</span>`, h: t("tour4T"), p: t("tour4P"),
-    legal: t("tourLegal", `<a href="${legalUrl("privacy")}">${t("privacy")}</a>`, `<a href="${legalUrl("terms")}">${t("terms")}</a>`) },
 ];
 function tourSeen() { try { return localStorage.getItem("gd-tour") === "1"; } catch (e) { return true; } }
 function renderTour() {
@@ -2826,7 +2823,7 @@ function showTour() { tourI = 0; renderTour(); $("tour").classList.add("on"); tr
 function tourNext() { if (tourI < TOUR().length - 1) { tourI++; renderTour(); } else endTour(true); }
 function endTour(finished) {
   $("tour").classList.remove("on");
-  try { localStorage.setItem("gd-tour", "1"); if (finished) localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {}
+  try { localStorage.setItem("gd-tour", "1"); } catch (e) {}
   track(finished ? "tour_done" : "tour_skip", { at: tourI + 1 });
   locate();                                   // ask for location only after the user knows why
   setTimeout(() => { if (!legalAcked()) showLegal(); else maybeShowInstall(); }, 1200);

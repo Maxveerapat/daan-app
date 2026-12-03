@@ -1,3 +1,4 @@
+# Legacy free-plan blueprint, kept for reference only. Production uses render.production.yaml (see HANDOFF.md §0f).
 services:
   - type: web
     name: daan-app

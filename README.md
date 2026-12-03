@@ -31,7 +31,7 @@ The repo includes `render.yaml`, `requirements.txt` and a gunicorn start command
 
 1. Go to https://dashboard.render.com → **New → Blueprint** → connect GitHub → pick `maxveerapat/daan-app`
    (choose the branch that has `render.yaml`). Click **Apply**.
-2. After ~2 min you get `https://daan-app-xxxx.onrender.com` — send that link to testers.
+2. Production is live at `https://glubdd.onrender.com` (see HANDOFF.md §0f).
    It's https, so real phone GPS works.
 
 Notes (free plan): the app sleeps after ~15 min idle, so the first visit takes ~30–60s to wake up.

@@ -109,8 +109,8 @@
     background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
     border: 1px solid var(--line-2); font-weight: 700; font-size: 17px;
   }
-  .brand { padding: 4px 6px 4px 12px; background: #111214; -webkit-backdrop-filter: none; backdrop-filter: none; } /* solid: matches the logo knockout */
-  .logo-img { height: 22px; width: auto; display: block; margin-right: 4px; }
+  .brand { padding: 4px 6px; background: #111214; -webkit-backdrop-filter: none; backdrop-filter: none; } /* solid: matches the logo knockout */
+  .logo-img { height: 23px; width: auto; display: block; }
   .wordmark .wm { height: 21px; width: auto; display: block; }
   .mapctl {
     position: absolute; right: 2px; bottom: calc(100% + 12px); z-index: 2; display: flex; flex-direction: column;
@@ -691,7 +691,7 @@
 <main>
   <div class="tab active" id="tab-map">
     <div id="map"></div>
-    <div class="brand"><picture><source media="(max-width: 389px)" srcset="/static/logo-mark-sm.png?v=3"><img class="logo-img" src="/static/logo.png?v=3" alt="GlubDD"></picture><div class="tog" role="group" aria-label="Language"><button data-lang="th" onclick="setLangTo('th')">TH</button><button data-lang="en" onclick="setLangTo('en')">EN</button></div><div class="tog" role="group" aria-label="Theme"><button data-theme-opt="light" onclick="setThemeTo('light')" aria-label="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button><button data-theme-opt="dark" onclick="setThemeTo('dark')" aria-label="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div><button id="refreshBtn" onclick="hardRefresh()" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
+    <div class="brand"><picture><source media="(max-width: 405px)" srcset="/static/logo-mark-sm.png?v=4"><img class="logo-img" src="/static/logo.png?v=4" alt="GlubDD"></picture><div class="tog" role="group" aria-label="Language"><button data-lang="th" onclick="setLangTo('th')">TH</button><button data-lang="en" onclick="setLangTo('en')">EN</button></div><div class="tog" role="group" aria-label="Theme"><button data-theme-opt="light" onclick="setThemeTo('light')" aria-label="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button><button data-theme-opt="dark" onclick="setThemeTo('dark')" aria-label="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div><button id="refreshBtn" onclick="hardRefresh()" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
   </div>
 
   <div class="tab" id="tab-route">

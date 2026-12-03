@@ -90,7 +90,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><img src="/static/logo.png?v=3" alt="GlubDD">
+    <div class="brand"><img src="/static/logo.png?v=4" alt="GlubDD">
       <div><h1>Analytics</h1><div class="gen">Updated {{ data.generated }} Bangkok · last {{ data.days }} days vs previous {{ data.days }}</div></div></div>
     <div class="ctl">
       <div class="seg">{% for d in [7, 30, 90, 365] %}<a href="?token={{ token }}&days={{ d }}" class="{{ 'on' if data.days == d else '' }}">{{ d }}d</a>{% endfor %}</div>

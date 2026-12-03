@@ -138,6 +138,8 @@ MIGRATIONS = [
         calls INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (day, api)
     )""",
+    # 16: optional free-text description from the reporter (required for type "other")
+    "ALTER TABLE checkpoints ADD COLUMN detail TEXT",
 ]
 
 

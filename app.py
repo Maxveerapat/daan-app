@@ -1,7 +1,9 @@
+import datetime
 import hmac
 import json
 import math
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,8 +35,10 @@ DISMISS_THRESHOLD = 2              # this many "gone" votes clears a checkpoint
 # Types are stored as stable codes; display names (TH/EN) live in index.html. Older databases
 # stored the Thai display name itself — those rows are migrated to codes on startup.
 TYPE_CODES = {"general", "license_helmet", "alcohol", "black_smoke", "motorbike", "speed",
-              "tax_insurance", "truck", "accident", "roadwork", "flood", "blocked"}
-INCIDENT_TYPES = {"accident", "roadwork", "flood", "blocked"}
+              "tax_insurance", "truck", "accident", "roadwork", "flood", "blocked", "other", "incident_other"}
+INCIDENT_TYPES = {"accident", "roadwork", "flood", "blocked", "incident_other"}
+OTHER_TYPES = {"other", "incident_other"}   # "อื่น ๆ": a description (detail) is required
+DETAIL_MAX = 120
 RETIRED_TYPES = {"license_helmet", "speed", "tax_insurance"}   # still displayed, no longer reportable   # everything else is a checkpoint
 
 
@@ -203,6 +207,7 @@ def row_to_dict(row, now):
         "lng": row["lng"],
         "label": row["label"],
         "type": row["type"],
+        "detail": row["detail"] if "detail" in row.keys() else None,
         "reported_at": row["reported_at"],
         "last_confirmed_at": row["last_confirmed_at"],
         "age_minutes": age // 60,
@@ -606,7 +611,7 @@ def _clean_heading(h):
         return None
 
 
-def _save_report(db, lat, lng, label, typ, heading, seen_at, source="user", source_name=None):
+def _save_report(db, lat, lng, label, typ, heading, seen_at, source="user", source_name=None, detail=None):
     """Merge into a matching active report (same category, same spot/direction) or create a new one.
     Returns (report_id, merged)."""
     now = int(time.time())
@@ -631,6 +636,8 @@ def _save_report(db, lat, lng, label, typ, heading, seen_at, source="user", sour
         device = _device_id() or _client_id()
         voted = db.execute("SELECT 1 FROM votes WHERE report_id = ? AND device_id = ?", (row["id"], device)).fetchone()
         last = max(row["last_confirmed_at"], seen_at)
+        if detail and not row["detail"]:          # keep the first description; fill it if the report had none
+            db.execute("UPDATE checkpoints SET detail=? WHERE id=?", (detail, row["id"]))
         if row["reporter_device"] == device or voted:
             db.execute("UPDATE checkpoints SET last_confirmed_at=? WHERE id=?", (last, row["id"]))
         else:
@@ -643,22 +650,41 @@ def _save_report(db, lat, lng, label, typ, heading, seen_at, source="user", sour
         log_submission(db, "report_merged", row["id"])
         return row["id"], True
     new_id = db.insert(
-        "INSERT INTO checkpoints (lat,lng,label,type,reported_at,last_confirmed_at,reporter_device,heading,source,source_name) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (lat, lng, label, typ, seen_at, seen_at, _device_id(), heading, source, source_name),
+        "INSERT INTO checkpoints (lat,lng,label,type,reported_at,last_confirmed_at,reporter_device,heading,source,source_name,detail) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (lat, lng, label, typ, seen_at, seen_at, _device_id(), heading, source, source_name, detail),
     )
     log_event(db, "report", meta={"type": typ, "cat": cat, "merged": False, "src": source, "lat": round(lat, 3), "lng": round(lng, 3)})
     log_submission(db, "report_admin" if source == "admin" else "report", new_id)
     return new_id, False
 
 
-def _admin_seen_at(minutes_ago):
-    """Admin reports carry when the source saw it (0–240 minutes ago); never in the future."""
+def _clean_detail(d):
+    return " ".join(str(d or "").split())[:DETAIL_MAX] or None
+
+
+BKK = datetime.timezone(datetime.timedelta(hours=7))
+
+
+def _admin_seen_at(minutes_ago, max_minutes=240):
+    """When the source saw it: minutes ago (0–max_minutes), or a Bangkok clock time "HH:MM" today
+    (yesterday if that time hasn't come yet). Never in the future."""
+    now = int(time.time())
+    v = str(minutes_ago or "").strip().replace(".", ":")
+    if re.fullmatch(r"\d{1,2}:\d{2}", v):
+        h, mi = map(int, v.split(":"))
+        if h > 23 or mi > 59:
+            raise ValueError("bad time")
+        d = datetime.datetime.now(BKK).replace(hour=h, minute=mi, second=0, microsecond=0)
+        ts = int(d.timestamp())
+        if ts > now:
+            ts -= 86400
+        return max(ts, now - max_minutes * 60)
     try:
-        m = max(0, min(240, int(float(minutes_ago or 0))))
+        m = max(0, min(max_minutes, int(float(v or 0))))
     except (TypeError, ValueError):
         m = 0
-    return int(time.time()) - m * 60
+    return now - m * 60
 
 
 @app.route("/api/checkpoints", methods=["POST"])
@@ -676,6 +702,9 @@ def add_checkpoint():
     label = (data.get("label") or "").strip()[:80] or "ไม่ระบุตำแหน่ง"
     typ = _clean_type(data.get("type"))
     heading = _clean_heading(data.get("heading"))
+    detail = _clean_detail(data.get("detail"))
+    if typ in OTHER_TYPES and not detail:
+        return jsonify({"ok": False, "error": "need_detail"}), 400
     if not admin:
         if _rate_limited():
             return jsonify({"ok": False, "error": "rate_limited"}), 429
@@ -685,9 +714,9 @@ def add_checkpoint():
     db = get_db()
     if admin:
         rid, merged = _save_report(db, lat, lng, label, typ, heading, _admin_seen_at(data.get("minutes_ago")),
-                                   "admin", (str(data.get("source_name") or "").strip()[:80] or None))
+                                   "admin", (str(data.get("source_name") or "").strip()[:80] or None), detail)
     else:
-        rid, merged = _save_report(db, lat, lng, label, typ, heading, int(time.time()))
+        rid, merged = _save_report(db, lat, lng, label, typ, heading, int(time.time()), detail=detail)
     db.commit()
     return jsonify({"ok": True, "merged": merged, "id": rid})
 
@@ -699,24 +728,48 @@ def admin_check():
 
 @app.route("/api/admin/reports", methods=["POST"])
 def admin_bulk_reports():
-    """Bulk add from verified sources: {"reports":[{lat,lng,type,label,minutes_ago,source_name,heading}]}."""
+    """Bulk add from verified sources: {"reports":[{lat,lng,type,label,minutes_ago,source_name,heading,detail,query}]}.
+    No lat/lng but a `query` → the place is looked up with TomTom (1 call each, near Bangkok) and the
+    match is returned so the owner can check it. minutes_ago also takes a Bangkok time "HH:MM"
+    (up to 12 h back, the same window a report stays on the map)."""
     if not _admin_allowed():
         return jsonify({"error": "forbidden"}), 403
     items = (request.get_json(silent=True) or {}).get("reports") or []
     db = get_db()
     out = []
     for i, it in enumerate(items[:200]):
+        row = {"row": i + 1}
         try:
-            lat, lng = float(it["lat"]), float(it["lng"])
+            q = str(it.get("query") or "").strip()[:120]
+            if q and str(it.get("lat") or "").strip() == "":
+                if not TOMTOM_KEY:
+                    raise ValueError("place search not configured")
+                try:
+                    take_tomtom(1, reserve=SEARCH_RESERVE)
+                    hits = _tomtom_search(q, 13.7563, 100.5018, "th")
+                except QuotaExceeded:
+                    raise ValueError("TomTom quota used up for today")
+                except NET_ERRORS:
+                    raise ValueError("place search failed")
+                if not hits:
+                    raise ValueError(f"no place found for “{q}”")
+                lat, lng = hits[0]["lat"], hits[0]["lng"]
+                row["found"] = {"name": hits[0]["name"], "address": hits[0]["address"], "lat": lat, "lng": lng}
+            else:
+                lat, lng = float(it["lat"]), float(it["lng"])
             if not (5 <= lat <= 21 and 97 <= lng <= 106):      # roughly Thailand
                 raise ValueError("outside Thailand")
+            typ = _clean_type(it.get("type"))
+            detail = _clean_detail(it.get("detail"))
+            if typ in OTHER_TYPES and not detail:
+                raise ValueError("type 'other' needs a detail")
+            seen = _admin_seen_at(it.get("minutes_ago"), max_minutes=HIDE_AFTER_SECONDS // 60)
         except (KeyError, TypeError, ValueError) as e:
-            out.append({"row": i + 1, "ok": False, "error": str(e) or "bad lat/lng"}); continue
+            out.append({**row, "ok": False, "error": str(e) or "bad lat/lng"}); continue
         rid, merged = _save_report(db, lat, lng, (str(it.get("label") or "").strip()[:80] or "ไม่ระบุตำแหน่ง"),
-                                   _clean_type(it.get("type")), _clean_heading(it.get("heading")),
-                                   _admin_seen_at(it.get("minutes_ago")), "admin",
-                                   (str(it.get("source_name") or "").strip()[:80] or None))
-        out.append({"row": i + 1, "ok": True, "id": rid, "merged": merged})
+                                   typ, _clean_heading(it.get("heading")), seen, "admin",
+                                   (str(it.get("source_name") or "").strip()[:80] or None), detail)
+        out.append({**row, "ok": True, "id": rid, "merged": merged})
     db.commit()
     return jsonify({"results": out})
 

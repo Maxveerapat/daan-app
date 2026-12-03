@@ -90,6 +90,12 @@ were `cp`'d over. **When you run it yourself from a normal terminal, this doesn'
   (like the original "ด่าน" app); the map, routing and route counts are the paid features.
   Not built yet — no auth/payments exist. Gate should be server-enforced when added.
 
+## 0g. Report details + "Other" type (Dec 2026)
+- Report sheet, step 1: optional **details** text under the type chips (`checkpoints.detail`, max 120 chars, migration 16).
+- New types `other` (checkpoint) and `incident_other` (incident), shown as "อื่น ๆ": details are **required** (client and server,
+  error `need_detail`). Details show in the feed row, the report detail, the step summary and shared text. When a report merges
+  into an existing one, its details fill the existing report only if that had none.
+
 ## 0f. Production (live since 3 Dec 2026)
 - **Live app: https://glubdd.onrender.com** — Render web service `glubdd` (Starter, Singapore) + Postgres `glubdd-db`
   (Basic-256mb, Singapore), managed by the Blueprint using `render.production.yaml` (auto-deploys on push to `main`).
@@ -102,7 +108,9 @@ were `cp`'d over. **When you run it yourself from a normal terminal, this doesn'
 - **Admin mode:** open `/?admin=<STATS_TOKEN>` once on a phone (the token is stored on that device, removed from the URL).
   Reports then skip the 1 km / rate-limit checks and take a source, "seen X min ago" and direction; they are saved with
   `source='admin'` and shown as "added by the GlubDD team from a checked source". Tap the Admin badge in the report sheet to leave.
-- **Bulk add:** /stats → "Add reports from sources": one line per report `lat, lng, type, place, minutes ago, source, direction°`
+- **Bulk add:** /stats → "Add reports from sources": one line per report `lat, lng, type, place, seen, source, direction°, details`.
+  `@search text` in the lat column (lng empty) looks the place up with TomTom (1 call each) and lists the match to check.
+  `seen` = minutes ago or a Bangkok time `HH:MM` (up to 12 h back). Example seed: `docs/seed/2026-12-03-bangkok.txt`.
   (`POST /api/admin/reports`). Same merge rules as user reports.
 - **Tutorial:** 5-step guided tour (spotlight + tooltip on the real controls) on first visit (`gd-tour`=2), skippable. Location is requested only after it closes;
   the privacy notice bar shows right after it. Events: tour_shown / tour_done / tour_skip.

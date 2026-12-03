@@ -552,6 +552,11 @@
   #pickHint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 1000; font-size: 13px; white-space: nowrap; color: #fff; background: rgba(20,22,30,.75); padding: 7px 13px; border-radius: 999px; pointer-events: none; }
   #crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); z-index: 1000; pointer-events: none; line-height: 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
   .red-pin { background: none; border: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+  #detailInput { width: 100%; height: 44px; font-size: 16px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; margin: 4px 0 0; background: var(--s2); outline: none; color: inherit; }
+  #detailInput::placeholder { color: var(--muted); }
+  #detailInput.req { border-color: var(--accent, #FF453A); }
+  .row-d, .dt-detail { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dt-detail { white-space: normal; margin-top: 4px; font-size: 14px; }
   #labelInput { width: 100%; height: 44px; font-size: 16px; padding: 0 16px; border: none; border-radius: 999px; margin: 10px 0 0; background: var(--s2); outline: none; }
   #labelInput::placeholder { color: var(--muted); }
   #camWrap { position: relative; height: clamp(200px, calc(100dvh - 330px), 520px); margin: 0 10px 10px; border-radius: 18px; background: #000; overflow: hidden; }
@@ -756,6 +761,7 @@
           <div class="step-b pad">
             <div class="seg" id="catSeg"></div>
             <div class="chips" id="typeChips"></div>
+            <input id="detailInput" maxlength="120" autocomplete="off" enterkeyhint="next" oninput="renderDetail(); renderSteps()">
             <div id="typeNote"></div>
           </div>
         </section>
@@ -908,6 +914,7 @@ const I18N = {
     noRouteFilter: "ไม่มีเส้นทางที่ตรงกับตัวกรอง ลองเลือกแบบอื่น", navNote: "แอปนำทางจะเลือกเส้นทางเองตามสภาพจราจรจริง",
     navNoteShape: n => `มีจุดแวะ ${n} จุดเพื่อให้วิ่งตามเส้นทางนี้ — ขับผ่านได้เลย ไม่ต้องจอด`,
     typeLabel: "ประเภทการตรวจ", placeLabel: "สถานที่ (ไม่บังคับ)", placePh: "ชื่อสถานที่ (ไม่บังคับ) เช่น หน้าโลตัส พระราม 2",
+    detailPh: "รายละเอียด (ไม่บังคับ) เช่น เน้น 2 ล้อ", detailReqPh: "ระบุรายละเอียด (จำเป็น) เช่น ด่านขนส่ง", needDetail: "เลือก “อื่น ๆ” ต้องระบุรายละเอียด",
     cancel: "ยกเลิก", submit: "ส่งรายงาน",
     justNow: "เมื่อสักครู่", minAgo: m => `${m} นาทีที่แล้ว`,
     hMinAgo: (h, m) => `${h} ชม. ${m} นาทีที่แล้ว`, hAgo: h => `${h} ชม.ที่แล้ว`, dAgo: d => `${d} วันที่แล้ว`,
@@ -984,6 +991,7 @@ const I18N = {
     noRouteFilter: "No routes of this kind — try another filter", navNote: "The navigation app picks its own route using live traffic",
     navNoteShape: n => `${n} stop${n === 1 ? "" : "s"} added to keep you on this route — just drive through them`,
     typeLabel: "Type", placeLabel: "Place (optional)", placePh: "Place name (optional), e.g. in front of Lotus, Rama 2",
+    detailPh: "Details (optional), e.g. motorbikes only", detailReqPh: "Describe it (required), e.g. transport dept. check", needDetail: "Please describe it when you choose “Other”",
     cancel: "Cancel", submit: "Send report",
     justNow: "just now", minAgo: m => `${m} min ago`,
     hMinAgo: (h, m) => `${h} hr ${m} min ago`, hAgo: h => `${h} hr ago`, dAgo: d => `${d} day${d === 1 ? "" : "s"} ago`,
@@ -1021,6 +1029,8 @@ const TYPES = {
   roadwork:       { th: "ซ่อมถนน/ก่อสร้าง",         en: "Roadworks", s: ["ซ่อมถนน", "Roadworks"],           cat: "incident",   g: "roadwork" },
   flood:          { th: "น้ำท่วมขัง",                en: "Flooding", s: ["น้ำท่วม", "Flood"],            cat: "incident",   g: "flood" },
   blocked:        { th: "ปิดถนน/สิ่งกีดขวาง",        en: "Road closed", s: ["ปิดถนน", "Closed"],         cat: "incident",   g: "blocked" },
+  other:          { th: "อื่น ๆ",                  en: "Other", s: ["อื่น ๆ", "Other"],                cat: "checkpoint", g: "checkpoint", other: true },
+  incident_other: { th: "อื่น ๆ",                  en: "Other", s: ["อื่น ๆ", "Other"],                cat: "incident",   g: null, other: true },
   license_helmet: { th: "ใบขับขี่/หมวกกันน็อก",     en: "License & helmet", s: ["ใบขับขี่", "License"],    cat: "checkpoint", g: "checkpoint", retired: true },
   speed:          { th: "ตรวจจับความเร็ว",          en: "Speed check", s: ["ความเร็ว", "Speed"],         cat: "checkpoint", g: "checkpoint", retired: true },
   tax_insurance:  { th: "ตรวจภาษี/พ.ร.บ.",         en: "Tax & insurance", s: ["ภาษี/พ.ร.บ.", "Tax"],     cat: "checkpoint", g: "checkpoint", retired: true },
@@ -1479,7 +1489,7 @@ async function shareReport(id) {
   track("share");
   const cp = checkpoints.find(c => c.id === id); if (!cp) return;
   const appUrl = `${location.origin}/?r=${cp.id}`;
-  const text = `${typeName(cp.type)} · ${labelName(cp.label)} (${agoText(cp.age_minutes)})${cp.type === "alcohol" ? `\n${t("noDrinkT")}` : ""}\nGoogle Maps: ${gmapsUrl(cp)}`;
+  const text = `${typeName(cp.type)}${cp.detail ? ` (${cp.detail})` : ""} · ${labelName(cp.label)} (${agoText(cp.age_minutes)})${cp.type === "alcohol" ? `\n${t("noDrinkT")}` : ""}\nGoogle Maps: ${gmapsUrl(cp)}`;
   try {
     if (navigator.share) { await navigator.share({ title: t("shareTitle"), text, url: appUrl }); return; }
     await navigator.clipboard.writeText(`${text}\n${appUrl}`);
@@ -1652,7 +1662,7 @@ function rowHtml(cp, dist) {
   return `<div class="row" onclick="openDetail(${cp.id})">
     ${tileHtml(cp)}
     <div class="row-main"><div class="row-t">${esc(labelName(cp.label))}</div>
-      <div class="row-s">${catTag(cp)}${esc(typeName(cp.type))}</div></div>
+      <div class="row-s">${catTag(cp)}${esc(typeName(cp.type))}</div>${cp.detail ? `<div class="row-d">${esc(cp.detail)}</div>` : ""}</div>
     <div class="row-v">${dist == null ? "" : distText(dist)}<small><span class="dot" style="background:${pinColor(cp)}"></span>${agoText(cp.age_minutes)}</small></div>
   </div>`;
 }
@@ -1791,7 +1801,7 @@ function openDetail(id) {
   const stale = cp.age_minutes > 180;
   $("pv-detail").innerHTML = `
     <div class="dt-head">${tileHtml(cp, true)}
-      <div class="main"><h2>${esc(labelName(cp.label))}</h2><div class="dt-sub">${catTag(cp)}${esc(typeName(cp.type))}</div>${cp.source === "admin" ? `<div class="dt-src">${t("byTeam")}${cp.source_name ? " · " + esc(cp.source_name) : ""}</div>` : ""}</div>
+      <div class="main"><h2>${esc(labelName(cp.label))}</h2><div class="dt-sub">${catTag(cp)}${esc(typeName(cp.type))}</div>${cp.detail ? `<div class="dt-detail">${esc(cp.detail)}</div>` : ""}${cp.source === "admin" ? `<div class="dt-src">${t("byTeam")}${cp.source_name ? " · " + esc(cp.source_name) : ""}</div>` : ""}</div>
       <button class="ibtn" onclick="closeDetail()" aria-label="Close">✕</button></div>
     <div class="stats">
       <div class="st"><i style="color:${pinColor(cp)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><b>${agoText(cp.age_minutes)}</b><span>${t("lastL")}</span></div>
@@ -2455,7 +2465,7 @@ function evalPhoto(detected) {
   if (!photoData || photoProbs === undefined) return;
   // Fail open if the model couldn't load (old phone / offline) — GPS + rate limits still apply.
   if (photoProbs === null) { photoOk = true; chk.className = ""; updateSubmit(); return; }
-  photoOk = (1 - (photoProbs.neg || 0)) >= CLIP_EVENT_MIN && (photoProbs[TYPES[selType].g] || 0) >= CLIP_TYPE_MIN;
+  photoOk = (1 - (photoProbs.neg || 0)) >= CLIP_EVENT_MIN && (!TYPES[selType].g || (photoProbs[TYPES[selType].g] || 0) >= CLIP_TYPE_MIN);
   chk.textContent = photoOk ? (detected ? t("detected", detected) : t("photoOk")) : t("photoBad");
   chk.className = "show " + (photoOk ? "good" : "bad");
   updateSubmit();
@@ -2476,7 +2486,7 @@ function renderSteps() {
     el.querySelector(".step-h").disabled = i > maxStep;
   });
   $("sum1").textContent = photoData && photoOk ? "✓ " + t("photoDone") : "";
-  $("sum2").textContent = (maxStep > STEPS.indexOf("type") ? "✓ " : "") + typeName(selType);
+  $("sum2").textContent = (maxStep > STEPS.indexOf("type") ? "✓ " : "") + typeName(selType) + ($("detailInput").value.trim() ? " · " + $("detailInput").value.trim() : "");
   $("sum3").textContent = reportPos && pickMap ? t("fromYou", distText(haversineM(reportPos, [pickMap.getCenter().lat, pickMap.getCenter().lng]))) : "";
   $("backBtn").textContent = step === 0 ? t("cancel") : t("back");
   $("nextBtn").textContent = step === last ? "＋ " + t("submit") : t("next");
@@ -2503,6 +2513,7 @@ function stepNext() {
     if (!(photoData && photoOk)) return toast(t(photoData ? "photoBad" : "needPhoto"));
     return submitReport();
   }
+  if (STEPS[step] === "type" && needDetail()) { renderDetail(); $("detailInput").focus(); return toast(t("needDetail")); }
   maxStep = Math.max(maxStep, step + 1);
   goStep(step + 1);
 }
@@ -2566,7 +2577,7 @@ function openSheet() {
   }
   setTimeout(() => pickMap.invalidateSize(), 150);
   photoData = null; photoOk = false; photoProbs = undefined; $("camWrap").classList.remove("shot", "err"); $("camCheck").className = "";
-  renderChips();
+  renderChips(); renderDetail();
   renderSteps();
   if (PHOTO_ON) loadClip().catch(() => {}); // warm up the model while the user aims
   // Fresh high-accuracy fix: the pin starts here and the server checks the pin is near it.
@@ -2618,6 +2629,7 @@ function closeSheet() {
 }
 
 async function submitReport() {
+  if (needDetail()) { goStep(STEPS.indexOf("type")); renderDetail(); return toast(t("needDetail")); }
   if (PHOTO_ON && !photoData) return toast(t("needPhoto"));
   if (PHOTO_ON && !photoOk) return toast(t("photoBad"));
   if (!reportPos && !isAdmin()) return toast(t("needGps"));
@@ -2629,7 +2641,7 @@ async function submitReport() {
     res = await fetch("/api/checkpoints", {
       method: "POST", headers: apiHeaders(),
       body: JSON.stringify({
-        lat: c.lat, lng: c.lng, type: selType, label: $("labelInput").value,
+        lat: c.lat, lng: c.lng, type: selType, label: $("labelInput").value, detail: $("detailInput").value.trim(),
         user_lat: reportPos ? reportPos[0] : null, user_lng: reportPos ? reportPos[1] : null,
         heading: isAdmin() ? ($("adDir").value === "" ? null : +$("adDir").value) : reportHeading(),
         ...(isAdmin() ? { minutes_ago: +$("adSeen").value, source_name: $("adSource").value.trim() } : {}),
@@ -2639,11 +2651,11 @@ async function submitReport() {
   } catch (e) { updateSubmit(); return toast(t("sendErr")); }
   if (!res.ok || !js.ok) {
     updateSubmit();
-    const msg = { need_gps: "needGps", too_far: "tooFar", rate_limited: "rateLimited" }[js.error];
+    const msg = { need_gps: "needGps", too_far: "tooFar", rate_limited: "rateLimited", need_detail: "needDetail" }[js.error];
     return toast(t(msg || "sendErr"));
   }
   closeSheet();
-  $("labelInput").value = ""; $("adCoords").value = ""; $("adSource").value = "";
+  $("labelInput").value = ""; $("detailInput").value = ""; $("adCoords").value = ""; $("adSource").value = "";
   toast(js.merged ? t("merged") : t("sent"));
   loadCheckpoints();
 }
@@ -2677,7 +2689,7 @@ function renderChips() {
   $("catSeg").innerHTML = ["checkpoint", "incident"].map(c =>
     `<button class="${reportCat === c ? "on" : ""}" onclick="setReportCat('${c}')">${ic[c]}${t("c_" + c)}</button>`).join("");
   $("typeChips").innerHTML = TYPE_KEYS.map((k, i) => (TYPES[k].cat !== reportCat || TYPES[k].retired) ? "" :
-    `<button class="chip ${TYPES[k].cat === "incident" ? "inc" : "cp"} ${k === "general" ? "wide" : ""} ${k === selType ? "sel" : ""}" onclick="pickType(${i})"><span class="chip-ic">${typeIcon(k)}</span>${esc(typeName(k))}</button>`).join("");
+    `<button class="chip ${TYPES[k].cat === "incident" ? "inc" : "cp"} ${k === "general" || TYPES[k].other ? "wide" : ""} ${k === selType ? "sel" : ""}" onclick="pickType(${i})"><span class="chip-ic">${typeIcon(k)}</span>${esc(typeName(k))}</button>`).join("");
 }
 function renderTypeNote() {
   $("typeNote").innerHTML = selType === "alcohol" ? `<div class="safe-note"><i>${ICON_NODRINK}</i><div><b>${t("noDrinkT")}</b><span>${t("noDrinkR")}</span></div></div>` : "";
@@ -2685,9 +2697,16 @@ function renderTypeNote() {
 function setReportCat(c) {
   reportCat = c;
   if (TYPES[selType].cat !== c) selType = TYPE_KEYS.find(k => TYPES[k].cat === c);
-  renderChips(); renderTypeNote(); evalPhoto();
+  renderChips(); renderTypeNote(); evalPhoto(); renderDetail();
 }
-function pickType(i) { selType = TYPE_KEYS[i]; renderChips(); renderTypeNote(); evalPhoto(); }
+function pickType(i) { selType = TYPE_KEYS[i]; renderChips(); renderTypeNote(); evalPhoto(); renderDetail(); if (TYPES[selType].other) $("detailInput").focus(); }
+// Optional details for any type; required for "อื่น ๆ" (Other).
+function needDetail() { return !!TYPES[selType].other && !$("detailInput").value.trim(); }
+function renderDetail() {
+  const req = !!TYPES[selType].other;
+  $("detailInput").placeholder = t(req ? "detailReqPh" : "detailPh");
+  $("detailInput").classList.toggle("req", req && !$("detailInput").value.trim());
+}
 ["orig", "dest"].forEach(f => {
   const el = fieldEl(f);
   el.addEventListener("input", () => onSearchInput(f));

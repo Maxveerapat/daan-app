@@ -110,10 +110,13 @@
 
   <details class="card" id="addCard" style="margin-bottom:12px">
     <summary class="card-h" style="cursor:pointer"><div><h3>Add reports from sources</h3><div class="q">Owner only. Skips the 1 km check; shown to users as added by the GlubDD team.</div></div></summary>
-    <div class="q" style="margin:8px 0 6px">One report per line (paste from Google Sheets works). Columns: <b>lat, lng, type, place name, minutes ago, source, direction°</b> (last three optional).<br>
-      Types: general · motorbike · alcohol · truck · black_smoke · accident · roadwork · flood · blocked. Direction: 0 = north, 90 = east, 180 = south, 270 = west.</div>
+    <div class="q" style="margin:8px 0 6px">One report per line (paste from Google Sheets works). Columns: <b>lat, lng, type, place name, seen, source, direction°, details</b> (last four optional).<br>
+      No coordinates? Put <b>@search text</b> in the lat column and leave lng empty — the place is looked up (TomTom, 1 call each) and the match is shown below so you can check it.<br>
+      Seen: minutes ago, or a Bangkok time like <b>17:49</b> (up to 12 h back). Details may contain commas.<br>
+      Types: general · motorbike · alcohol · truck · black_smoke · other · accident · roadwork · flood · blocked · incident_other. <b>other / incident_other need details.</b> Direction: 0 = north, 90 = east, 180 = south, 270 = west.</div>
     <textarea id="bulkIn" rows="6" style="width:100%;font:13px ui-monospace,monospace;background:var(--card-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px" placeholder="13.7563, 100.5018, alcohol, ถ.ราชดำเนินกลาง, 20, เพจ FB ด่านกรุงเทพ, 90"></textarea>
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" onclick="bulkAdd()">Add reports</button><span class="q" id="bulkOut"></span></div>
+    <div class="q" id="bulkFound" style="margin-top:8px;line-height:1.7"></div>
   </details>
 
   <div class="kpis" id="kpis"></div>
@@ -250,7 +253,7 @@ function renderMain() {
 const NAMES = { direct: "Direct / unknown", shared_link: "Shared report links", ios: "iPhone / iPad", android: "Android", desktop: "Desktop", unknown: "Unknown",
   general: "Checkpoint · general", motorbike: "Checkpoint · motorcycles", alcohol: "Checkpoint · alcohol", truck: "Checkpoint · trucks", black_smoke: "Checkpoint · black smoke",
   license_helmet: "Checkpoint · license", speed: "Checkpoint · speed", tax_insurance: "Checkpoint · tax", accident: "Incident · accident", roadwork: "Incident · roadworks",
-  flood: "Incident · flooding", blocked: "Incident · road closed",
+  flood: "Incident · flooding", blocked: "Incident · road closed", other: "Checkpoint · other", incident_other: "Incident · other",
   route_search: "Route searches", nav_google: "Opened Google Maps", nav_apple: "Opened Apple Maps", detail_open: "Viewed a report", vote: "Voted still there / gone",
   share: "Shared a report", report_open: "Opened report form", report: "Submitted a report", filter: "Changed filter", lang: "Switched language", theme: "Switched theme" };
 const nm = k => NAMES[k] || k;
@@ -281,7 +284,7 @@ function renderBreakdown() {
   hbar("cFunnel", FUNNELS[funnel].map((l, i) => [`${l}  ${top ? Math.round(100 * f[i] / top) : 0}%`, f[i],
     i ? `${f[i - 1] ? Math.round(100 * f[i] / f[i - 1]) : 0}% of previous step` : "", i === 2 ? C.s3 : C.s1]));
   hbar("cSources", b.sources.map(([k, v]) => [nm(k), v]));
-  hbar("cTypes", b.types.map(([k, v]) => [nm(k), v, "", ["accident", "roadwork", "flood", "blocked"].includes(k) ? C.s2 : C.s1]));
+  hbar("cTypes", b.types.map(([k, v]) => [nm(k), v, "", ["accident", "roadwork", "flood", "blocked", "incident_other"].includes(k) ? C.s2 : C.s1]));
   hbar("cPlat", b.platforms.map(([k, v]) => [nm(k), v]));
 }
 function selectBucket(i) { selected = i; renderBreakdown(); }
@@ -431,7 +434,9 @@ async function bulkAdd() {
   const lines = document.getElementById("bulkIn").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const reports = lines.filter(l => !/^lat\b/i.test(l)).map(l => {
     const c = (l.includes("\t") ? l.split("\t") : l.split(",")).map(x => x.trim());
-    return { lat: c[0], lng: c[1], type: c[2], label: c[3], minutes_ago: c[4] || 0, source_name: c[5] || "", heading: c[6] ?? "" };
+    const q = (c[0] || "").startsWith("@") ? c[0].slice(1).trim() : "";
+    return { lat: q ? "" : c[0], lng: q ? "" : c[1], query: q, type: c[2], label: c[3], minutes_ago: c[4] || 0, source_name: c[5] || "",
+             heading: c[6] ?? "", detail: c.slice(7).join(", ").trim() };
   });
   if (!reports.length) return;
   const out = document.getElementById("bulkOut"); out.textContent = "Adding…";
@@ -440,6 +445,9 @@ async function bulkAdd() {
   if (!js || !js.results) { out.textContent = "Failed"; return; }
   const ok = js.results.filter(r => r.ok), bad = js.results.filter(r => !r.ok);
   out.textContent = `${ok.length} added (${ok.filter(r => r.merged).length} merged into existing)` + (bad.length ? ` · ${bad.length} skipped: ` + bad.map(b => `row ${b.row} ${b.error}`).join(", ") : "");
+  const found = js.results.filter(r => r.found);
+  document.getElementById("bulkFound").innerHTML = found.length ? "<b>Check the looked-up places:</b><br>" + found.map(r =>
+    `row ${r.row}: ${esc2(r.found.name)} — ${esc2(r.found.address)} · <a href="https://www.google.com/maps?q=${r.found.lat},${r.found.lng}" target="_blank" rel="noopener">map</a> (report #${r.id}${r.merged ? ", merged" : ""})`).join("<br>") : "";
   if (!bad.length) document.getElementById("bulkIn").value = "";
 }
 </script>

@@ -87,10 +87,19 @@ app = Flask(__name__, instance_path=str(APP_DIR / "instance"))
 REDIRECT_TO = os.environ.get("REDIRECT_TO", "").strip().rstrip("/")
 
 
+# One main address: once CANONICAL_HOST is set (e.g. glubdd.com), visits to the onrender.com address or
+# www.<domain> are forwarded there. /api/health is left alone so Render's health check keeps working.
+CANONICAL_HOST = os.environ.get("CANONICAL_HOST", "").strip().lower()
+
+
 @app.before_request
 def _moved():
     if REDIRECT_TO:
         return redirect(REDIRECT_TO + request.full_path.rstrip("?"), code=301)
+    host = (request.host or "").split(":")[0].lower()
+    if CANONICAL_HOST and host != CANONICAL_HOST and request.path != "/api/health" and (
+            host.endswith(".onrender.com") or host == "www." + CANONICAL_HOST):
+        return redirect("https://" + CANONICAL_HOST + request.full_path.rstrip("?"), code=301)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 

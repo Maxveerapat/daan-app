@@ -860,7 +860,7 @@ const I18N = {
     sideQ: "ด่านอยู่ฝั่งไหน?", sideSame: "ฝั่งเดียวกับฉัน", sideOpp: "ฝั่งตรงข้าม", setDir: "เปิดเข็มทิศ",
     dirUnknown: "เปิดเข็มทิศเพื่อระบุฝั่งถนน", heading: x => `มุ่งหน้าทิศ${x}`, dirL: "ทิศทาง",
     wrongSide: "ด่านอยู่อีกฝั่งถนน", flipped: "ย้ายไปอีกฝั่งแล้ว",
-    installT: "เพิ่ม GlubDD ไว้ที่หน้าจอโฮม", installGo: "ติดตั้ง", installGot: "เข้าใจแล้ว",
+    installT: "เพิ่ม GlubDD ไว้ที่หน้าจอโฮม", installLink: "ติดตั้งแอป", installGo: "ติดตั้ง", installGot: "เข้าใจแล้ว",
     installIOS: x => `แตะ ${x} แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”`, installOther: "เมนู ⋮ → “เพิ่มลงในหน้าจอหลัก”", installAndroid: "ฟรี ใช้งานได้เหมือนแอป",
     plSearchPh: "ค้นหาสถานที่", savePlace: "บันทึกสถานที่", savedPlace: "สถานที่ที่บันทึกไว้", suggestions: "ชื่อที่ใช้บ่อย", save: "บันทึก", replace: "แทนที่ของเดิม",
     yourPlaces: "สถานที่ของคุณ", placeNameL: "ตั้งชื่อสถานที่", placeLocal: "บันทึกไว้ในเครื่องนี้เท่านั้น เลื่อนแผนที่ให้หมุดตรงสถานที่",
@@ -936,7 +936,7 @@ const I18N = {
     sideQ: "Which side?", sideSame: "My side", sideOpp: "Opposite side", setDir: "Use compass",
     dirUnknown: "Turn on the compass to set the road side", heading: x => `Heading ${x}`, dirL: "Direction",
     wrongSide: "It's on the other side of the road", flipped: "Side changed",
-    installT: "Add GlubDD to home screen", installGo: "Install", installGot: "Got it",
+    installT: "Add GlubDD to home screen", installLink: "Install app", installGo: "Install", installGot: "Got it",
     installIOS: x => `Tap ${x} then “Add to Home Screen”`, installOther: "⋮ menu → “Add to Home screen”", installAndroid: "Free, opens like an app",
     plSearchPh: "Search for a place", savePlace: "Save place", savedPlace: "Saved place", suggestions: "Suggestions", save: "Save", replace: "Replace existing",
     yourPlaces: "Your places", placeNameL: "Enter a custom name", placeLocal: "Saved on this device only. Move the map to put the pin on the place.",
@@ -1412,7 +1412,8 @@ const LEGAL_VER = "2026-11-30";   // bump when the privacy notice or terms chang
 const ICON_FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
 const legalUrl = p => `/${p}?lang=${lang}`;
 function legalLinksHtml() {
-  return `<div class="legal-links"><a href="${legalUrl("privacy")}">${t("privacy")}</a><a href="${legalUrl("terms")}">${t("terms")}</a><a href="mailto:glubDD.admin@gmail.com">${t("contact")}</a></div>`;
+  let inst = false; try { inst = canInstall(); } catch (e) {}
+  return `<div class="legal-links">${inst ? `<a href="#" onclick="event.preventDefault();maybeShowInstall(true)">${t("installLink")}</a>` : ""}<a href="${legalUrl("privacy")}">${t("privacy")}</a><a href="${legalUrl("terms")}">${t("terms")}</a><a href="mailto:glubDD.admin@gmail.com">${t("contact")}</a></div>`;
 }
 function renderLegalText() {
   $("lbBody").innerHTML = t("lbBody", `<a href="${legalUrl("privacy")}">${t("privacy")}</a>`, `<a href="${legalUrl("terms")}">${t("terms")}</a>`);
@@ -2770,11 +2771,13 @@ function track(kind, meta) {
 // Install prompt: only offered when it is ONE tap. Chrome/Edge/Samsung Internet fire beforeinstallprompt
 // (whenever they decide the site is installable, often after a few seconds) and our button opens the
 // browser's own install dialog. iPhone/iPad can't be installed from a web page, so Safari users get the
-// shortest possible instruction instead. Other browsers see nothing. Closing it snoozes it for 7 days.
+// shortest possible instruction instead. Other browsers see nothing. Closing it hides it until the next page load;
+// it keeps coming back until the app is installed. "ติดตั้งแอป" in the list footer opens it any time.
 let installEvt = null;
-const INSTALL_SNOOZE_MS = 7 * 86400000;
-function installSnoozed() { try { return Date.now() - (+localStorage.getItem("gd-install-x") || 0) < INSTALL_SNOOZE_MS; } catch (e) { return false; } }
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; maybeShowInstall(); });
+let installClosed = false;                  // ✕ hides it until the page is reloaded
+function installSnoozed() { return installClosed; }
+const canInstall = () => !IS_STANDALONE && (!!installEvt || IS_IOS);
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; maybeShowInstall(); if (typeof renderFeed === "function") renderFeed(); });
 window.addEventListener("appinstalled", () => { track("installed"); installEvt = null; hideInstall(); });
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let installT = null;
@@ -2784,15 +2787,15 @@ function renderInstall() {
   $("ibGo").style.display = installEvt ? "" : "none";
 }
 function hideInstall() { $("installBar").classList.remove("on"); clearTimeout(installT); }
-function maybeShowInstall() {
-  if (IS_STANDALONE || installSnoozed() || !legalAcked() || $("installBar").classList.contains("on")) return;
+function maybeShowInstall(force) {
+  if (IS_STANDALONE || (!force && (installSnoozed() || !legalAcked())) || $("installBar").classList.contains("on")) return;
   if (!installEvt && !IS_IOS) return;                 // no one-tap install possible here
   renderInstall();
   $("installBar").classList.add("on");
   track("install_shown", { native: !!installEvt });
   clearTimeout(installT); installT = setTimeout(hideInstall, 15000);
 }
-$("ibX").onclick = () => { try { localStorage.setItem("gd-install-x", Date.now()); } catch (e) {} hideInstall(); };
+$("ibX").onclick = () => { installClosed = true; hideInstall(); };
 $("ibGo").onclick = async () => {
   if (!installEvt) return;
   track("install_click", { native: true });

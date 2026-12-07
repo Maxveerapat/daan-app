@@ -1870,10 +1870,13 @@ async function openCam(id) {
   const view = document.querySelector(".cd-view"), v = $("cvVideo"), img = $("cvImg"), msg = $("cvMsg");
   $("cvTitle").textContent = c.title; $("cvSub").textContent = t("cvSub") + (camsCheckedAt ? " · " + t("cvChecked", new Date(camsCheckedAt * 1000).toLocaleTimeString(lang === "th" ? "th-TH" : "en-GB", { hour: "2-digit", minute: "2-digit" })) : ""); $("cvCredit").textContent = t("cvCredit", c.org);
   view.className = "cd-view"; msg.textContent = t("cvLoading"); $("camDlg").classList.add("on");
-  const still = () => { if (!c.img) { msg.textContent = t("cvErr"); return; }
+  const failed = () => { msg.textContent = t("cvErr");          // couldn't play here: hide it for everyone until re-checked
+    fetch(`/api/cameras/${encodeURIComponent(c.id)}/failed`, { method: "POST" }).catch(() => {});
+    cams = cams.filter(x => x.id !== c.id); drawCams(); };
+  const still = () => { if (!c.img) { failed(); return; }
     const load = () => { img.src = c.img + (c.img.includes("?") ? "&" : "?") + "_=" + Date.now(); };
     img.onload = () => { view.className = "cd-view img"; msg.textContent = ""; };
-    img.onerror = () => { view.className = "cd-view"; msg.textContent = t("cvErr"); };
+    img.onerror = () => { view.className = "cd-view"; clearInterval(camTimer); failed(); };
     load(); camTimer = setInterval(load, 5000); };
   const playing = () => { view.className = "cd-view vid"; msg.textContent = ""; };
   v.onplaying = playing;

@@ -1155,13 +1155,25 @@ def _clean_camera(c):
 #   still-image cameras: the image downloads as a real JPEG.
 # Checks run in a background thread every CAMERA_TTL; the endpoint never waits for them.
 _cam_health = {}          # camera id -> {"ok": bool, "seq": int|None, "at": ts}
-_cam_checking = threading.Event()
+_cam_run = {"id": 0, "started": 0.0}   # current check run; a run older than CAMERA_RUN_MAX is abandoned
+CAMERA_RUN_MAX = 15 * 60
 
 
-def _http_get(url, timeout=8, limit=None):
+def _http_get(url, timeout=8, limit=None, deadline=20):
+    """GET with a hard overall deadline: a server that trickles bytes can't stall the check forever
+    (the socket timeout alone only limits each read, not the whole download)."""
     req = urllib.request.Request(url, headers={"User-Agent": "GlubDD camera check (+https://glubdd.com)"})
+    end = time.time() + deadline
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.status, r.headers.get("Content-Type", ""), r.read(limit) if limit else r.read()
+        chunks, n = [], 0
+        while limit is None or n < limit:
+            if time.time() > end:
+                raise TimeoutError("download too slow")
+            b = r.read1(min(65536, (limit - n) if limit else 65536))   # returns what has arrived; no long block
+            if not b:
+                break
+            chunks.append(b); n += len(b)
+        return r.status, r.headers.get("Content-Type", ""), b"".join(chunks)
 
 
 def _ts_video_codec(seg):
@@ -1252,17 +1264,29 @@ def _check_camera(c):
     return ok
 
 
-def _run_camera_checks(cams):
+def _run_camera_checks(cams, run_id):
     from concurrent.futures import ThreadPoolExecutor
-    try:
-        with ThreadPoolExecutor(max_workers=24) as pool:   # mostly waiting on the network/sleep
-            oks = list(pool.map(_check_camera, cams))
-        live = [c for c, ok in zip(cams, oks) if ok]
-        with _cam_lock:
-            _cam_cache.update(live=live, checked_at=int(time.time()))
-        app.logger.info("camera check: %d of %d live", len(live), len(cams))
-    finally:
-        _cam_checking.clear()
+    with ThreadPoolExecutor(max_workers=24) as pool:       # mostly waiting on the network/sleep
+        oks = list(pool.map(_check_camera, cams))
+    live = [c for c, ok in zip(cams, oks) if ok]
+    with _cam_lock:
+        if _cam_run["id"] != run_id:                         # abandoned as too slow; a newer run owns the list
+            return
+        _cam_cache.update(live=live, checked_at=int(time.time()))
+        _cam_run["started"] = 0
+        _cam_failed.clear()
+    app.logger.info("camera check: %d of %d live", len(live), len(cams))
+
+
+def _start_camera_check():
+    """Start a check unless one is running; a run stuck longer than CAMERA_RUN_MAX is replaced."""
+    with _cam_lock:
+        busy = _cam_run["started"] and time.time() - _cam_run["started"] < CAMERA_RUN_MAX
+        if busy or not _cam_cache["data"]:
+            return
+        _cam_run["id"] += 1; _cam_run["started"] = time.time()
+        run_id, cams = _cam_run["id"], [dict(c) for c in _cam_cache["data"]]
+    threading.Thread(target=_run_camera_checks, args=(cams, run_id), daemon=True).start()
 
 
 @app.route("/api/cameras")
@@ -1281,15 +1305,28 @@ def cameras():
             app.logger.warning("camera feed failed: %s", e)
             with _cam_lock:
                 _cam_cache["at"] = now - CAMERA_TTL + 120          # retry in 2 min, keep the old list
-        if _cam_cache["data"] and not _cam_checking.is_set():
-            _cam_checking.set()
-            threading.Thread(target=_run_camera_checks, args=([dict(c) for c in _cam_cache["data"]],), daemon=True).start()
+        _start_camera_check()
+    elif _cam_cache.get("checked_at") and now - _cam_cache["checked_at"] > CAMERA_TTL + CAMERA_RUN_MAX:
+        _start_camera_check()                                    # results too old (a run got stuck): recheck
     with _cam_lock:
         checked = _cam_cache.get("checked_at")
         listed = _cam_cache["live"] if checked else []
+    listed = [c for c in listed if c["id"] not in _cam_failed]
     resp = jsonify({"cameras": listed, "checked_at": checked, "checking": not checked})
     resp.headers["Cache-Control"] = "public, max-age=300" if checked else "no-store"
     return resp
+
+
+# A camera that fails to play in someone's app is hidden at once, until the next check re-tests it.
+_cam_failed = set()
+
+
+@app.route("/api/cameras/<cam_id>/failed", methods=["POST"])
+def camera_failed(cam_id):
+    with _cam_lock:
+        if any(c["id"] == cam_id for c in _cam_cache["live"]):
+            _cam_failed.add(cam_id)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/search")

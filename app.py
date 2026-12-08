@@ -1229,18 +1229,41 @@ def _check_hls(url, prev_seq=None):
     if not first:                                               # one retry for a network blip
         time.sleep(2); first = _media_playlist(url)
     if not first:
-        return False, None
+        return False, None, None
     murl, seq1, td, uris, codecs = first
     if codecs and "avc1" not in codecs:
-        return False, seq1
+        return False, seq1, None
     st, _ct, seg = _http_get(urllib.parse.urljoin(murl, uris[-1]), timeout=12, limit=400_000)
     if st != 200 or len(seg) < 4_000 or seg[:1] != b"G" or _ts_video_codec(seg) not in ("h264", None):
-        return False, seq1
+        return False, seq1, None
     time.sleep(min(max(td, 2.0) + 1.5, 25))                    # wait a bit over one segment
     second = _media_playlist(murl)
     if not second or second[1] <= seq1:
-        return False, seq1
-    return True, second[1]
+        return False, seq1, None
+    return True, second[1], seg
+
+
+# Poster: one frame of the segment the check just downloaded, shown instantly when a camera is opened
+# while the live video starts (iTIC servers can take ~10 s to send the first video piece).
+_cam_posters = {}         # camera id -> (jpeg bytes, taken at)
+
+
+def _poster_from_segment(seg):
+    try:
+        import av   # PyAV (bundles FFmpeg); optional — without it cameras just have no poster
+    except ImportError:
+        return None
+    import io
+    try:
+        with av.open(io.BytesIO(seg)) as cont:
+            for frame in cont.decode(video=0):
+                im = frame.to_image()
+                im.thumbnail((640, 360))
+                out = io.BytesIO(); im.save(out, "JPEG", quality=70, optimize=True)
+                return out.getvalue()
+    except Exception as e:  # noqa: BLE001 — a bad segment just means no poster
+        app.logger.info("poster decode failed: %s", e)
+    return None
 
 
 def _check_still(url):
@@ -1253,7 +1276,11 @@ def _check_camera(c):
     ok, seq = False, None
     try:
         if c["hls"]:
-            ok, seq = _check_hls(c["hls"])
+            ok, seq, seg = _check_hls(c["hls"])
+            if ok and seg:
+                jpg = _poster_from_segment(seg)
+                if jpg:
+                    _cam_posters[c["id"]] = (jpg, int(time.time()))
         if not ok and c["img"]:
             ok = _check_still(c["img"])
             if ok:
@@ -1311,9 +1338,21 @@ def cameras():
     with _cam_lock:
         checked = _cam_cache.get("checked_at")
         listed = _cam_cache["live"] if checked else []
-    listed = [c for c in listed if c["id"] not in _cam_failed]
+    listed = [dict(c, poster_at=_cam_posters[c["id"]][1]) if c["id"] in _cam_posters else c
+              for c in listed if c["id"] not in _cam_failed]
     resp = jsonify({"cameras": listed, "checked_at": checked, "checking": not checked})
     resp.headers["Cache-Control"] = "public, max-age=300" if checked else "no-store"
+    return resp
+
+
+@app.route("/api/cameras/<cam_id>/poster.jpg")
+def camera_poster(cam_id):
+    p = _cam_posters.get(cam_id)
+    if not p:
+        return "", 404
+    resp = app.response_class(p[0], mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "public, max-age=300"
+    resp.headers["X-Taken-At"] = str(p[1])
     return resp
 
 

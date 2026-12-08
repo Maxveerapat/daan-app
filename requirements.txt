@@ -1,3 +1,5 @@
 flask>=3.0,<4
 gunicorn>=22,<24
 psycopg[binary]>=3.2,<4
+av>=12,<20   # camera posters: decode one frame per live camera (optional)
+pillow>=10   # used with av for camera posters

@@ -676,7 +676,11 @@
   .cd-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .cd-view { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 16px; overflow: hidden; }
   .cd-view video, .cd-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
-  .cd-view.vid video, .cd-view.img img { display: block; }
+  .cd-view.vid video, .cd-view.img img, .cd-view.poster img { display: block; }
+  .cd-wait { position: absolute; left: 10px; bottom: 10px; display: none; align-items: center; gap: 7px; background: rgba(0,0,0,.62); color: #fff; font-size: 12px; font-weight: 600; padding: 5px 10px 5px 8px; border-radius: 999px; }
+  .cd-wait::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: cvspin .8s linear infinite; }
+  @keyframes cvspin { to { transform: rotate(360deg); } }
+  .cd-view.poster .cd-wait { display: inline-flex; }
   #cvMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: #C9CDD6; font-size: 14px; }
   .cd-live { position: absolute; bottom: 10px; right: 10px; background: #E5484D; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 999px; display: none; }
   .cd-view.vid .cd-live { display: block; }
@@ -872,7 +876,7 @@
 </div>
 <div id="camDlg" onclick="if(event.target===this)closeCam()"><div class="cd">
   <div class="cd-head"><div><h2 id="cvTitle"></h2><div class="cd-sub" id="cvSub"></div></div><button class="sh-x" onclick="closeCam()" aria-label="Close">✕</button></div>
-  <div class="cd-view"><video id="cvVideo" playsinline muted autoplay></video><img id="cvImg" alt=""><div id="cvMsg"></div><span class="cd-live">LIVE</span></div>
+  <div class="cd-view"><video id="cvVideo" playsinline muted autoplay></video><img id="cvImg" alt=""><div id="cvMsg"></div><span class="cd-wait" id="cvWait"></span><span class="cd-live">LIVE</span></div>
   <div class="cd-credit" id="cvCredit"></div>
 </div></div>
 <div id="flagDlg" onclick="if(event.target===this)closeFlag()"><div class="fd">
@@ -931,7 +935,7 @@ const I18N = {
     coach3T: "เลือกสิ่งที่อยากดู", coach3P: "ดูเฉพาะด่านตรวจ เฉพาะเหตุบนถนน หรือดูทั้งหมด",
     coach4T: "วางแผนเส้นทาง", coach4P: "ใส่ปลายทาง ดูว่าแต่ละเส้นทางผ่านด่านหรือเหตุอะไรบ้าง แล้วนำทางต่อด้วย Google Maps หรือ Apple Maps",
     coach5T: "เห็นอะไรบนถนน? แจ้งเลย", coach5P: "แตะที่นี่เพื่อแจ้งด่านตรวจหรือเหตุ ใช้เวลาไม่กี่วินาที และช่วยกด “ยังอยู่” หรือ “ไม่อยู่แล้ว” ในรายงานของคนอื่นด้วย",
-    adminBadge: "ผู้ดูแล", adminExit: "ออกจากโหมดผู้ดูแลบนเครื่องนี้?", adminBad: "ลิงก์ผู้ดูแลไม่ถูกต้อง", cvOn: n => `แสดงกล้องจราจร ${n} ตัว`, cvOff: "ซ่อนกล้องจราจร", cvLoading: "กำลังโหลดภาพสด…", cvErr: "กล้องนี้ไม่มีภาพตอนนี้ ลองกล้องอื่น", cvFail: "โหลดรายการกล้องไม่ได้", cvCredit: org => `ภาพสดจาก${org && org !== "iTIC" ? " " + org + " ผ่าน" : ""} iTIC Foundation · ภาพอาจล่าช้า และเวลาบนกล้องอาจไม่ตรง`, cvSub: "กล้องจราจร · ภาพสด", cvChecked: tm => `ตรวจว่าออนไลน์ ${tm} น.`, cvChecking: "กำลังตรวจว่ากล้องไหนออนไลน์ อีกสักครู่กล้องจะขึ้นบนแผนที่", adminOn: "เปิดโหมดผู้ดูแลแล้ว", adminAsk: "ใส่รหัสผู้ดูแล (STATS_TOKEN)",
+    adminBadge: "ผู้ดูแล", adminExit: "ออกจากโหมดผู้ดูแลบนเครื่องนี้?", adminBad: "ลิงก์ผู้ดูแลไม่ถูกต้อง", cvOn: n => `แสดงกล้องจราจร ${n} ตัว`, cvOff: "ซ่อนกล้องจราจร", cvLoading: "กำลังโหลดภาพสด…", cvErr: "กล้องนี้ไม่มีภาพตอนนี้ ลองกล้องอื่น", cvFail: "โหลดรายการกล้องไม่ได้", cvCredit: org => `ภาพสดจาก${org && org !== "iTIC" ? " " + org + " ผ่าน" : ""} iTIC Foundation · ภาพอาจล่าช้า และเวลาบนกล้องอาจไม่ตรง`, cvSub: "กล้องจราจร · ภาพสด", cvChecked: tm => `ตรวจว่าออนไลน์ ${tm} น.`, cvWait: tm => `ภาพเมื่อ ${tm} น. · กำลังโหลดภาพสด`, cvChecking: "กำลังตรวจว่ากล้องไหนออนไลน์ อีกสักครู่กล้องจะขึ้นบนแผนที่", adminOn: "เปิดโหมดผู้ดูแลแล้ว", adminAsk: "ใส่รหัสผู้ดูแล (STATS_TOKEN)",
     adCoordsPh: "วางพิกัดหรือลิงก์ Google Maps (ไม่บังคับ)", adDir: "ทิศทางการเดินรถ", adDirNone: "ไม่ระบุ", adSeen: "พบเมื่อ", adNow: "ตอนนี้",
     minAgoShort: m => `${m} นาทีที่แล้ว`, adSourcePh: "แหล่งที่มา เช่น เพจ FB, กลุ่ม LINE", byTeam: "เพิ่มโดยทีม GlubDD จากแหล่งข้อมูลภายนอก",
     noDrinkT: "ดื่มไม่ขับ", noDrinkR: "ขอบคุณที่ช่วยแจ้ง ด่านตรวจช่วยลดอุบัติเหตุจากการเมาแล้วขับ", noDrinkS: "ถ้าดื่มแล้ว ให้คนอื่นขับหรือเรียกรถกลับบ้าน ด่านตรวจมีไว้เพื่อความปลอดภัยของทุกคน", secStatus: "สถานะ", secStill: "ยังอยู่ไหม?", confirmedL: "ยืนยันแล้ว", peopleN: n => `${n} คน`,
@@ -1007,7 +1011,7 @@ const I18N = {
     coach3T: "Choose what to see", coach3P: "Show only checkpoints, only road incidents, or everything.",
     coach4T: "Plan your route", coach4P: "Enter a destination, see what's on each route, then navigate with Google Maps or Apple Maps.",
     coach5T: "Seen something on the road? Report it", coach5P: "Tap here to report a checkpoint or incident in a few seconds, and tap “Still there” or “Gone” on other people's reports.",
-    adminBadge: "Admin", adminExit: "Leave admin mode on this device?", adminBad: "Admin link isn't valid", cvOn: n => `Showing ${n} traffic cameras`, cvOff: "Traffic cameras hidden", cvLoading: "Loading live view…", cvErr: "No picture from this camera right now. Try another one.", cvFail: "Couldn't load the camera list", cvCredit: org => `Live view from ${org && org !== "iTIC" ? org + " via " : ""}iTIC Foundation · may lag; the on-camera clock can be wrong`, cvSub: "Traffic camera · live", cvChecked: tm => `checked online ${tm}`, cvChecking: "Checking which cameras are online. They will appear on the map shortly.", adminOn: "Admin mode is on", adminAsk: "Enter the admin token (STATS_TOKEN)",
+    adminBadge: "Admin", adminExit: "Leave admin mode on this device?", adminBad: "Admin link isn't valid", cvOn: n => `Showing ${n} traffic cameras`, cvOff: "Traffic cameras hidden", cvLoading: "Loading live view…", cvErr: "No picture from this camera right now. Try another one.", cvFail: "Couldn't load the camera list", cvCredit: org => `Live view from ${org && org !== "iTIC" ? org + " via " : ""}iTIC Foundation · may lag; the on-camera clock can be wrong`, cvSub: "Traffic camera · live", cvChecked: tm => `checked online ${tm}`, cvWait: tm => `Still from ${tm} · loading live view`, cvChecking: "Checking which cameras are online. They will appear on the map shortly.", adminOn: "Admin mode is on", adminAsk: "Enter the admin token (STATS_TOKEN)",
     adCoordsPh: "Paste coordinates or a Google Maps link (optional)", adDir: "Direction of travel", adDirNone: "Not set", adSeen: "Seen", adNow: "Now",
     minAgoShort: m => `${m} min ago`, adSourcePh: "Source, e.g. Facebook page, LINE group", byTeam: "Added by the GlubDD team from an outside source",
     noDrinkT: "Don't drink and drive", noDrinkR: "Thanks for reporting. Checkpoints help prevent drink-driving crashes.", noDrinkS: "If you've been drinking, let someone else drive or take a ride home. Checkpoints keep everyone safe.", secStatus: "Status", secStill: "Still there?", confirmedL: "Confirmed", peopleN: n => `${n} ${n === 1 ? "person" : "people"}`,
@@ -1855,6 +1859,7 @@ async function toggleCams(force) {
   try { localStorage.setItem("gd-cams", camsOn ? "1" : "0"); } catch (e) {}
   if (force === undefined) track("cam_layer", { on: camsOn });
   if (camsOn) {
+    loadHlsJs().catch(() => {});                                   // ready before the first tap
     try { await camsReady(); } catch (e) { toast(t("cvFail")); camsOn = false; $("camBtn").setAttribute("aria-pressed", false); return; }
     if (force === undefined) toast(camsCheckedAt ? t("cvOn", cams.length) : t("cvChecking"));
   } else if (force === undefined) toast(t("cvOff"));
@@ -1869,8 +1874,15 @@ async function openCam(id) {
   track("cam_open", { org: c.org });
   const view = document.querySelector(".cd-view"), v = $("cvVideo"), img = $("cvImg"), msg = $("cvMsg");
   $("cvTitle").textContent = c.title; $("cvSub").textContent = t("cvSub") + (camsCheckedAt ? " · " + t("cvChecked", new Date(camsCheckedAt * 1000).toLocaleTimeString(lang === "th" ? "th-TH" : "en-GB", { hour: "2-digit", minute: "2-digit" })) : ""); $("cvCredit").textContent = t("cvCredit", c.org);
-  view.className = "cd-view"; msg.textContent = t("cvLoading"); $("camDlg").classList.add("on");
-  const failed = () => { msg.textContent = t("cvErr");          // couldn't play here: hide it for everyone until re-checked
+  view.className = "cd-view"; msg.textContent = t("cvLoading"); $("cvWait").textContent = ""; $("camDlg").classList.add("on");
+  // Show the frame the server grabbed at its last check right away; the live video replaces it.
+  if (c.poster_at) {
+    img.onload = () => { if (!view.classList.contains("vid") && !camTimer) { view.className = "cd-view poster"; msg.textContent = ""; } };
+    img.onerror = null;
+    img.src = `/api/cameras/${encodeURIComponent(c.id)}/poster.jpg?t=${c.poster_at}`;
+    $("cvWait").textContent = t("cvWait", new Date(c.poster_at * 1000).toLocaleTimeString(lang === "th" ? "th-TH" : "en-GB", { hour: "2-digit", minute: "2-digit" }));
+  }
+  const failed = () => { view.className = "cd-view"; msg.textContent = t("cvErr");          // couldn't play here: hide it for everyone until re-checked
     fetch(`/api/cameras/${encodeURIComponent(c.id)}/failed`, { method: "POST" }).catch(() => {});
     cams = cams.filter(x => x.id !== c.id); drawCams(); };
   const still = () => { if (!c.img) { failed(); return; }
@@ -1886,7 +1898,7 @@ async function openCam(id) {
   try { await loadHlsJs(); hlsOk = !!(window.Hls && Hls.isSupported()); } catch (e) {}
   if (!$("camDlg").classList.contains("on")) return;
   if (hlsOk) {
-    camHls = new Hls({ liveSyncDurationCount: 2, manifestLoadingTimeOut: 10000 });
+    camHls = new Hls({ liveSyncDurationCount: 1, manifestLoadingTimeOut: 10000, startFragPrefetch: true });
     camHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
     camHls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { camHls.destroy(); camHls = null; if (!view.classList.contains("vid")) still(); } });
     camHls.loadSource(c.hls); camHls.attachMedia(v);
@@ -1895,7 +1907,7 @@ async function openCam(id) {
     v.src = c.hls; v.play().catch(() => {});
   } else return still();
   setTimeout(() => { if ($("camDlg").classList.contains("on") && !view.classList.contains("vid") && !view.classList.contains("img") && !camTimer) {
-    if (camHls) { camHls.destroy(); camHls = null; } v.removeAttribute("src"); v.load(); still(); } }, 12000);
+    if (camHls) { camHls.destroy(); camHls = null; } v.removeAttribute("src"); v.load(); still(); } }, 20000);
 }
 function closeCam() {
   $("camDlg").classList.remove("on");

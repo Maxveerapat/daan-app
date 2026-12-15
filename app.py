@@ -709,6 +709,64 @@ def admin_check():
     return jsonify({"admin": _admin_allowed()}), (200 if _admin_allowed() else 403)
 
 
+# ---------- geocoding for screenshot imports (owner only) ----------
+# Named intersections ("แยกบางนา") are best in OpenStreetMap (Nominatim: max 1 request/s, so calls are
+# serialised); shops and landmarks fall back to TomTom search (counts toward the daily TomTom quota).
+_geo_cache = {}
+_geo_lock = threading.Lock()
+_geo_last = [0.0]
+
+
+def _nominatim(q):
+    with _geo_lock:
+        wait = 1.1 - (time.time() - _geo_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        _geo_last[0] = time.time()
+        u = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(
+            {"q": q, "format": "jsonv2", "countrycodes": "th", "limit": 3, "accept-language": "th"})
+        req = urllib.request.Request(u, headers={"User-Agent": "GlubDD report import/1.0 (+https://glubdd.com)"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            rows = json.loads(r.read())
+    return [{"lat": round(float(x["lat"]), 6), "lng": round(float(x["lon"]), 6), "name": x.get("name") or "",
+             "address": x.get("display_name", "")[:140], "src": "osm",
+             # a whole road/area is too vague to pin a checkpoint on; the review screen won't auto-tick it
+             "area": x.get("category") == "boundary" or x.get("addresstype") in ("suburb", "city_district", "city", "province", "quarter", "neighbourhood")
+                     or (x.get("category") == "highway" and x.get("type") in ("motorway", "trunk", "primary", "secondary", "tertiary"))}
+            for x in rows]
+
+
+def _geocode(q):
+    q = q.strip()[:120]
+    if q in _geo_cache:
+        return _geo_cache[q]
+    out, failed = [], False
+    try:
+        out = _nominatim(q)
+    except NET_ERRORS + (OSError,) as e:              # includes OSM rate-limit replies
+        app.logger.info("nominatim failed: %s", e); failed = True
+    if not out and TOMTOM_KEY:
+        try:
+            take_tomtom(1, reserve=SEARCH_RESERVE)
+            out = [dict(r, src="tomtom") for r in _tomtom_search(q, 13.75, 100.55, "th")[:3]]
+            failed = False
+        except (QuotaExceeded,) + NET_ERRORS:
+            pass
+    out = [r for r in out if 5 <= r["lat"] <= 21 and 97 <= r["lng"] <= 106]
+    if not failed:                                     # never remember "not found" caused by an error
+        _geo_cache[q] = out
+    return out
+
+
+@app.route("/api/admin/geocode", methods=["POST"])
+def admin_geocode():
+    """{"queries": ["แยกบางนา", ...]} → {"results": [[candidate, ...], ...]} (up to 3 each)."""
+    if not _admin_allowed():
+        return jsonify({"error": "forbidden"}), 403
+    qs = [str(q) for q in ((request.get_json(silent=True) or {}).get("queries") or [])][:20]
+    return jsonify({"results": [_geocode(q) if q.strip() else [] for q in qs]})
+
+
 @app.route("/api/admin/reports", methods=["POST"])
 def admin_bulk_reports():
     """Bulk add from verified sources: {"reports":[{lat,lng,type,label,minutes_ago,source_name,heading}]}."""

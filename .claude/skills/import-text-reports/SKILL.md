@@ -5,6 +5,12 @@ description: Turn free-text checkpoint/incident sightings (a screenshot or paste
 
 # Import free-text reports into GlubDD
 
+> **Screenshots of a list?** The owner can do it themselves on `/stats` → **Import from screenshots**: the
+> phone reads the text (Tesseract.js, Thai), skips questions / cleared / other-day / >12 h entries, maps the
+> type, looks places up (`/api/admin/geocode`: OpenStreetMap, then TomTom) and only auto-ticks rows whose
+> found place clearly matches (name + soi number, not a whole road). Use this skill for messy cases the
+> screen can't pin (vague places, OCR errors) or when the owner asks you to do it.
+
 The owner seeds real reports from outside sources through admin mode. **Never invent data**: every
 row must come from a sighting in the source, at a place you can pin with confidence. When unsure,
 leave it out and list it for the owner.

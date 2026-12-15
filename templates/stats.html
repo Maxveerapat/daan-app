@@ -88,6 +88,16 @@
   #tip { position: fixed; pointer-events: none; z-index: 2000; background: var(--card-2); border: 1px solid var(--line); color: var(--text); font-size: 12.5px; padding: 7px 10px; border-radius: 8px; display: none; }
   .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 40px 0; }
   .note { color: var(--muted); font-size: 12px; margin-top: 20px; line-height: 1.5; }
+  .sr { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .sr.skip { opacity: .55; }
+  .sr input[type=checkbox] { width: 18px; height: 18px; margin-top: 3px; }
+  .sr .sr-h { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .sr .sr-h b { color: var(--text); }
+  .sr .sr-f { display: grid; grid-template-columns: 1fr 130px; gap: 6px; }
+  .sr input[type=text], .sr select { width: 100%; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 13px; padding: 0 8px; }
+  .sr .sr-c { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 6px; align-items: center; }
+  .sr .sr-c a, .sr .sr-c button { font: inherit; font-size: 12px; color: var(--text-2); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .sr .why { font-size: 12px; color: #F5A524; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -116,6 +126,16 @@
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
       <label class="btn" style="cursor:pointer">Upload file (.csv / .xlsx)<input type="file" id="bulkFile" accept=".csv,.tsv,.txt,.xlsx,.xls" style="display:none" onchange="bulkFile(this.files[0]); this.value=''"></label>
       <button class="btn" onclick="bulkAdd()">Add reports</button><span class="q" id="bulkOut"></span></div>
+  </details>
+
+  <details class="card" id="shotCard" style="margin-bottom:12px">
+    <summary class="card-h" style="cursor:pointer"><div><h3>Import from screenshots</h3><div class="q">Owner only. Screenshots of checkpoint lists (e.g. another app's feed). Text is read on this device, places are found on the map, then you tick what to add.</div></div></summary>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+      <label class="btn" style="cursor:pointer">Choose screenshots<input type="file" id="shotFiles" accept="image/*" multiple style="display:none" onchange="shotRead([...this.files]); this.value=''"></label>
+      <button class="btn" id="shotGo" onclick="shotImport()" style="display:none">Add ticked reports</button>
+      <span class="q" id="shotOut"></span>
+    </div>
+    <div id="shotRows" style="margin-top:10px"></div>
   </details>
 
   <div class="kpis" id="kpis"></div>
@@ -466,6 +486,150 @@ async function bulkAdd() {
   const ok = js.results.filter(r => r.ok), bad = js.results.filter(r => !r.ok);
   out.textContent = `${ok.length} added (${ok.filter(r => r.merged).length} merged into existing)` + (bad.length ? ` · ${bad.length} skipped: ` + bad.map(b => `row ${b.row} ${b.error}`).join(", ") : "");
   if (!bad.length) document.getElementById("bulkIn").value = "";
+}
+
+/* ---------- import from screenshots ----------
+   OCR runs in this browser (Tesseract.js, Thai + English); nothing but the text is sent anywhere.
+   Entries look like "12.35 น. Tuesday 15 ธ.ค. 2569" / place / category. Questions ("…ไหม", "?"),
+   cleared reports, other days and anything older than 12 h are skipped (shown greyed, can be ticked). */
+const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const SHOT_TYPES = ["general", "motorbike", "alcohol", "black_smoke", "truck", "accident", "roadwork", "flood", "blocked"];
+const SHOT_SOURCE = "ผู้ขับขี่รายงาน (แหล่งภายนอก)";
+let shotWorker = null, shotItems = [];
+function bkkNow() { const d = new Date(Date.now() + 7 * 3600e3); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), mins: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
+function shotType(txt) {
+  if (/ควันดำ|ควันด[ำํา]/.test(txt)) return "black_smoke";
+  if (/เป่า|แอลกอฮอล์|เช็คลมปาก|ลมปาก/.test(txt)) return "alcohol";
+  if (/มอไซ|มอเตอร์ไซ|2\s*ล้อ|สองล้อ/.test(txt)) return "motorbike";
+  if (/รถบรรทุก|ชั่งน้ำหนัก/.test(txt)) return "truck";
+  if (/อุบัติเหตุ|รถชน|ชนกัน/.test(txt)) return "accident";
+  if (/ซ่อมถนน|ก่อสร้าง/.test(txt)) return "roadwork";
+  if (/น้ำท่วม/.test(txt)) return "flood";
+  if (/ปิดถนน|ปิดเส้น/.test(txt)) return "blocked";
+  return "general";
+}
+// Thai has no spaces inside names but OCR often adds them ("เจริญ ราษฎร์"): join Thai-to-Thai gaps.
+const joinThai = s => s.replace(/([\u0E00-\u0E7F])\s+(?=[\u0E00-\u0E7F])/g, "$1");
+function shotQueries(place) {
+  let q = place.replace(/\s+/g, " ").trim()
+    .replace(/บรมฯ/g, "บรมราชชนนี").replace(/นราธิวาส(?!ราช)/g, "นราธิวาสราชนครินทร์").replace(/พระราม\s*(\d)/g, "พระราม $1")
+    .replace(/วิภาฯ/g, "วิภาวดีรังสิต").replace(/แจ้งฯ/g, "แจ้งวัฒนะ").replace(/เฉลิมฯ/g, "เฉลิมพระเกียรติ").replace(/รามฯ/g, "รามคำแหง").replace(/ซ\.\s*/g, "ซอย ").replace(/ถ\.\s*/g, "ถนน").replace(/ร\.?ร\.\s*/g, "โรงเรียน")
+    .replace(/^(มี)?ด่าน(ตรวจ)?\s*/, "").replace(/^(ตรง|หน้า|หลัง|ใกล้|ก่อนถึง|เลย|แถว)\s*/, "").replace(/^ปากซอย\s*/, "ซอย")
+    .replace(/\s*-\s*/g, " ").replace(/\s*(ขาออก|ขาเข้า)\s*/g, " ").replace(/สาย\s*(\d)/g, "สาย $1")
+    .replace(/\s*(มุ่งหน้า|ก่อนถึง|และ|มีลูกเสือ|มีด่าน|ตั้ง).*$/, "").replace(/\s+/g, " ").trim();
+  const joined = joinThai(q), first = q.split(" ")[0];
+  return [...new Set([joined, q, first].filter(x => x && x.length >= 3))];
+}
+function parseShotText(text) {
+  const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^(\d{1,2})[.:](\d{2})\s*น/);
+    if (!m) continue;
+    const dm = lines[i].match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{4})/);
+    const place = lines[i + 1] && !/^(\d{1,2})[.:](\d{2})\s*น/.test(lines[i + 1]) ? lines[i + 1] : "";
+    const detail = lines[i + 2] && !/^(\d{1,2})[.:](\d{2})\s*น/.test(lines[i + 2]) ? lines[i + 2] : "";
+    out.push({ hh: +m[1], mm: +m[2], day: dm ? +dm[1] : null, mon: dm ? TH_MONTHS.indexOf(dm[2]) : null, year: dm ? +dm[3] - 543 : null, place, detail });
+  }
+  return out;
+}
+function shotJudge(e) {
+  const now = bkkNow(), t = e.hh * 60 + e.mm, all = e.place + " " + e.detail;
+  if (!e.place) return "ไม่มีชื่อสถานที่";
+  if (e.day != null && (e.day !== now.d || e.mon !== now.m || e.year !== now.y)) return "คนละวัน";
+  if (t > now.mins + 5 || now.mins - t > 12 * 60) return "เก่าเกิน 12 ชม.";
+  if (/ไหม|มั้ย|มัย|\?|บ้าง|ไม่รู้|หรือเปล่า|รึเปล่า|หรือยัง/.test(all)) return "เป็นคำถาม";
+  if (/เลิกแล้ว|ไม่มีแล้ว|เก็บแล้ว|ไม่มีด่าน/.test(all)) return "แจ้งว่าเลิกแล้ว";
+  return "";
+}
+async function shotRead(files) {
+  if (!files || !files.length) return;
+  const out = document.getElementById("shotOut");
+  try {
+    if (!window.Tesseract) { out.textContent = "Loading the text reader (first time ~10 MB)…";
+      await new Promise((ok, no) => { const sc = document.createElement("script");
+        sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+    if (!shotWorker) shotWorker = await Tesseract.createWorker("tha+eng");
+  } catch (e) { out.textContent = "Couldn't load the text reader"; return; }
+  let found = [];
+  for (let k = 0; k < files.length; k++) {
+    out.textContent = `Reading screenshot ${k + 1} of ${files.length}…`;
+    const r = await shotWorker.recognize(files[k]);
+    found = found.concat(parseShotText(r.data.text));
+  }
+  const seen = new Set(shotItems.map(x => x.key));
+  for (const e of found) {
+    const key = `${e.hh}:${e.mm}|${e.place}`;
+    if (seen.has(key)) continue; seen.add(key);
+    const why = shotJudge(e);
+    shotItems.push({ key, ...e, why, type: shotType(e.place + " " + e.detail), query: shotQueries(e.place)[0] || e.place,
+                     label: e.place.replace(/\s+/g, " ").slice(0, 80), cands: null, pick: 0, on: false });
+  }
+  shotItems.sort((a, b) => (b.hh * 60 + b.mm) - (a.hh * 60 + a.mm));
+  renderShots();
+  out.textContent = `Found ${found.length} entries. Finding places…`;
+  await shotGeocode(shotItems.filter(x => x.cands === null));
+  out.textContent = `${shotItems.filter(x => x.on).length} ticked to add · check each place, then press Add ticked reports.`;
+}
+// Auto-tick only when the found place clearly IS the text: most of the (space-free) search text appears
+// in its name, any number (soi 24) matches, and it isn't a whole road or district.
+function shotSure(it, c) { return shotScore(it, c) >= 0.6; }
+function shotScore(it, c) {
+  if (!c || c.area) return 0;
+  const n = x => joinThai(String(x || "")).replace(/[\s().,\-]/g, "").replace(/^(ถนน|ถ\.|ซอย|ซ\.)/, "");
+  const q = n(it.query || it.place), name = n(c.name || c.address);
+  if (q.length < 3 || !name) return 0;
+  let best = 0;                                         // longest common substring
+  for (let i = 0; i < q.length; i++) for (let j = i + best + 1; j <= q.length; j++) { if (name.includes(q.slice(i, j))) best = j - i; else break; }
+  const nums = (it.query || "").match(/\d+/g) || [];
+  if (best < 4 || !nums.every(d => (c.name + " " + c.address).includes(d))) return 0;
+  return best / q.length;
+}
+async function shotGeocode(items) {
+  for (let i = 0; i < items.length; i += 5) {
+    const batch = items.slice(i, i + 5), qs = [];
+    batch.forEach(it => { const v = it.query ? [it.query, ...shotQueries(it.place).filter(x => x !== it.query)] : shotQueries(it.place); it._qs = v.slice(0, 2); qs.push(...it._qs); });
+    const js = await fetch(`/api/admin/geocode?token=${encodeURIComponent(ADMIN_TOKEN)}`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: qs }) }).then(r => r.json()).catch(() => null);
+    let k = 0;
+    batch.forEach(it => { const res = js && js.results ? it._qs.map(() => js.results[k++] || []) : [];
+      const seen = new Set(); it.cands = res.flat().filter(c => { const id = c.lat.toFixed(4) + "," + c.lng.toFixed(4); if (seen.has(id)) return false; seen.add(id); return true; }).slice(0, 4);
+      it.cands.sort((a, b) => shotScore(it, b) - shotScore(it, a));
+      it.pick = 0; it.on = !it.why && it.cands.length > 0 && shotSure(it, it.cands[0]); it.sure = it.cands.length > 0 && shotSure(it, it.cands[0]); });
+    renderShots();
+  }
+}
+function renderShots() {
+  document.getElementById("shotGo").style.display = shotItems.length ? "" : "none";
+  document.getElementById("shotRows").innerHTML = shotItems.map((it, i) => {
+    const c = it.cands && it.cands[it.pick];
+    const candSel = it.cands === null ? `<span class="q">Finding…</span>` : it.cands.length
+      ? `<select onchange="shotItems[${i}].pick=+this.value;renderShots()">${it.cands.map((c, j) => `<option value="${j}" ${j === it.pick ? "selected" : ""}>${esc2(c.name || c.address)} — ${esc2(c.address.slice(0, 60))}</option>`).join("")}</select>`
+      : `<span class="why">Place not found — edit the search and press Search</span>`;
+    const unsure = c && !it.sure && !it.why ? `<div class="why">Not sure this is the right place — check the map before ticking</div>` : "";
+    return `<div class="sr ${it.why ? "skip" : ""}"><input type="checkbox" ${it.on ? "checked" : ""} ${c ? "" : "disabled"} onchange="shotItems[${i}].on=this.checked;shotCount()">
+      <div><div class="sr-h"><b>${String(it.hh).padStart(2, "0")}:${String(it.mm).padStart(2, "0")}</b> · ${esc2(it.place)} · <i>${esc2(it.detail)}</i></div>
+        <div class="sr-f"><input type="text" value="${esc2(it.label)}" title="Name shown in the app" onchange="shotItems[${i}].label=this.value.slice(0,80)">
+          <select onchange="shotItems[${i}].type=this.value">${SHOT_TYPES.map(t => `<option ${t === it.type ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="sr-c">${candSel}${c ? `<a href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">Check map</a>` : "<span></span>"}
+          <button onclick="shotSearch(${i})">Search</button></div>
+        <div class="sr-f" style="margin-top:6px;grid-template-columns:1fr"><input type="text" value="${esc2(it.query)}" title="Map search text" onchange="shotItems[${i}].query=this.value"></div>
+        ${it.why ? `<div class="why">Skipped: ${it.why} (tick to add anyway)</div>` : unsure}</div></div>`; }).join("");
+  shotCount();
+}
+function shotCount() { const n = shotItems.filter(x => x.on).length; document.getElementById("shotGo").textContent = `Add ${n} ticked report${n === 1 ? "" : "s"}`; }
+async function shotSearch(i) { const it = shotItems[i]; it.cands = null; renderShots(); await shotGeocode([it]); }
+async function shotImport() {
+  const pick = shotItems.filter(x => x.on && x.cands && x.cands[x.pick]);
+  if (!pick.length) return;
+  const out = document.getElementById("shotOut"); out.textContent = "Adding…";
+  const reports = pick.map(x => { const c = x.cands[x.pick];
+    return { lat: c.lat, lng: c.lng, type: x.type, label: x.label, minutes_ago: `${x.hh}:${String(x.mm).padStart(2, "0")}`, source_name: SHOT_SOURCE }; });
+  const js = await fetch(`/api/admin/reports?token=${encodeURIComponent(ADMIN_TOKEN)}`, { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reports }) }).then(r => r.json()).catch(() => null);
+  if (!js || !js.results) { out.textContent = "Failed"; return; }
+  const ok = js.results.filter(r => r.ok);
+  out.textContent = `${ok.length} added (${ok.filter(r => r.merged).length} merged into existing)`;
+  shotItems = shotItems.filter(x => !pick.includes(x)); renderShots();
 }
 </script>
 </body>

@@ -369,3 +369,11 @@ Each `checkpoints` row has a `source`:
   Transportation Department (สำนักการจราจรและขนส่ง). Don't scrape around the challenge.
 - Streams load directly from iTIC in the viewer's browser (noted in the privacy notice). No permission email
   sent to iTIC yet (optional).
+
+## 0h. Import from screenshots (Dec 2026)
+- `/stats` → "Import from screenshots": OCR in the browser (Tesseract.js 5.1.1 from jsDelivr, `tha+eng`), parses
+  "HH.MM น. <day> DD <เดือน> YYYY / place / category" entries, skips questions, cleared, other-day and >12 h rows.
+- Places: `POST /api/admin/geocode` (owner token) → OpenStreetMap Nominatim (serialised, ≤1 req/s; rate limits
+  fall back to TomTom search, which counts toward the TomTom quota). Failed lookups aren't cached.
+- Rows auto-tick only when the found place's name contains most of the search text, numbers match, and it isn't
+  a whole road/district; everything else waits for the owner. Import uses `/api/admin/reports` with HH:MM times.

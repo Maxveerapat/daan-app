@@ -228,7 +228,10 @@ TZ_OFFSET = 7 * 3600   # report days in Bangkok time
 
 
 EVENT_KINDS = {"tour_shown", "tour_done", "tour_skip", "place_save", "report_open", "route_search", "nav_google", "nav_apple", "detail_open", "share",
-               "install_shown", "install_click", "installed", "filter", "lang", "theme", "area", "cam_layer", "cam_open"}
+               "install_shown", "install_click", "installed", "filter", "lang", "theme", "area", "cam_layer", "cam_open",
+               # drop-off tracking
+               "tour_step", "loc", "legal_ack", "tab", "report_step", "report_cancel", "report_submit", "report_fail",
+               "route_dest", "route_fail", "leave"}
 
 
 def log_event(db, kind, standalone=False, meta=None):
@@ -421,6 +424,8 @@ def _stats(days, gran="day"):
             weeks.append(round(100 * sum(1 for x in devs if w in visit_weeks[x]) / len(devs)))
         retention.append({"cohort": c.isoformat(), "size": len(devs), "weeks": weeks})
 
+    dropoff = _dropoff(rows, since, first_seen, local)
+
     FEATS = ("route_search", "nav_google", "nav_apple", "detail_open", "vote", "share", "report_open", "report",
              "filter", "lang", "theme")
     return {
@@ -431,7 +436,89 @@ def _stats(days, gran="day"):
         "features": sorted([[f, feat[f], len(feat_users[f])] for f in FEATS if feat[f]], key=lambda x: -x[1]),
         "hours": [[w, h, n] for (w, h), n in hours.items()], "points": points, "retention": retention,
         "areas": sorted([[a, b, len(d)] for (a, b), d in areas.items()], key=lambda x: -x[2])[:2000],
+        "dropoff": dropoff,
     }
+
+
+def _dropoff(rows, since, first_seen, local):
+    """Where people drop off, for the current period (unique devices unless noted)."""
+    from collections import Counter, defaultdict
+    ev = defaultdict(list)                                   # device -> [(ts, kind, meta)]
+    for r in rows:
+        if r["created_at"] < since:
+            continue
+        try:
+            m = json.loads(r["meta"]) if r["meta"] else {}
+        except ValueError:
+            m = {}
+        ev[r["device_id"]].append((r["created_at"], r["kind"], m))
+    has = lambda d, *kinds: any(k in kinds for _, k, _m in ev[d])
+    ACTIONS = ("detail_open", "route_dest", "route_search", "report_open", "filter", "cam_open", "cam_layer",
+               "share", "nav_google", "nav_apple", "vote", "place_save")
+
+    # 1. First visit journey: devices whose first ever visit is in this period
+    new = [d for d in ev if first_seen.get(d, 0) >= since]
+    day = lambda ts: local(ts).date()
+    came_back = lambda d: len({day(ts) for ts, k, _m in ev[d] if k == "visit"}) > 1
+    loc_ok = lambda d: any(k == "loc" and m.get("result") == "granted" for _, k, m in ev[d])
+    journey = [["New visitors", len(new)],
+               ["Finished or skipped the tour", sum(1 for d in new if has(d, "tour_done", "tour_skip"))],
+               ["Allowed location", sum(1 for d in new if loc_ok(d))],
+               ["Did something (opened a report, searched a route, reported…)", sum(1 for d in new if has(d, *ACTIONS))],
+               ["Came back another day", sum(1 for d in new if came_back(d))]]
+
+    # 2. Tour: furthest step reached, and where people skipped
+    tour_reach, tour_skip, tour_done = Counter(), Counter(), 0
+    for d, es in ev.items():
+        if not any(k == "tour_shown" for _, k, _m in es):
+            continue
+        furthest = max([1] + [int(m.get("at", 1)) for _, k, m in es if k in ("tour_step", "tour_skip", "tour_done")])
+        for i in range(1, furthest + 1):
+            tour_reach[i] += 1
+        for _, k, m in es:
+            if k == "tour_skip":
+                tour_skip[int(m.get("at", 1))] += 1
+            elif k == "tour_done":
+                tour_done += 1
+    # 3. Location answer (latest per device)
+    loc = Counter()
+    for d, es in ev.items():
+        last = [m.get("result") for _, k, m in es if k == "loc"]
+        if last:
+            loc[last[-1]] += 1
+    # 4. Report flow
+    opened = [d for d in ev if has(d, "report_open")]
+    reached = lambda d, st: any(k == "report_step" and m.get("step") == st for _, k, m in ev[d])
+    report = [["Opened the report sheet", len(opened)],
+              ["Picked a type → place step", sum(1 for d in opened if reached(d, "where"))],
+              ["Pressed submit", sum(1 for d in opened if has(d, "report_submit"))],
+              ["Report saved", sum(1 for d in opened if has(d, "report"))]]
+    if any(reached(d, "photo") for d in opened):
+        report.insert(2, ["Reached the photo step", sum(1 for d in opened if reached(d, "photo"))])
+    cancel_at = Counter(m.get("step", "?") for es in ev.values() for _, k, m in es if k == "report_cancel")
+    fail_why = Counter(m.get("reason", "?") for es in ev.values() for _, k, m in es if k == "report_fail")
+    # 5. Route flow
+    tab_route = [d for d in ev if any(k == "tab" and m.get("tab") == "route" for _, k, m in ev[d])]
+    route = [["Opened the route tab", len(tab_route)],
+             ["Set a destination", sum(1 for d in tab_route if has(d, "route_dest"))],
+             ["Saw routes", sum(1 for d in tab_route if has(d, "route_search"))],
+             ["Opened Google/Apple Maps", sum(1 for d in tab_route if has(d, "nav_google", "nav_apple"))]]
+    route_fail = Counter(m.get("reason", "?") for es in ev.values() for _, k, m in es if k == "route_fail")
+    # 6. Exit points (sessions): last screen before leaving, time spent, bounces
+    exits = defaultdict(list)
+    for es in ev.values():
+        for _, k, m in es:
+            if k == "leave":
+                exits[str(m.get("where", "?"))[:30]].append((int(m.get("secs", 0) or 0), int(m.get("actions", 0) or 0)))
+    def med(xs):
+        xs = sorted(xs); return xs[len(xs) // 2] if xs else 0
+    exit_rows = sorted([[w, len(v), med([a for a, _ in v]), round(100 * sum(1 for _, n in v if n == 0) / len(v))]
+                        for w, v in exits.items()], key=lambda x: -x[1])
+    return {"journey": journey, "tour": {"reach": [[i, tour_reach[i]] for i in sorted(tour_reach)],
+                                          "skip": [[i, tour_skip[i]] for i in sorted(tour_skip)], "done": tour_done},
+            "loc": loc.most_common(), "report": report, "report_cancel": cancel_at.most_common(),
+            "report_fail": fail_why.most_common(), "route": route, "route_fail": route_fail.most_common(),
+            "exits": exit_rows[:15]}
 
 
 def _token_ok(tok):
@@ -541,8 +628,11 @@ def list_checkpoints():
 
 def _device_id():
     """Anonymous per-browser id (random UUID kept in localStorage). Becomes linkable to a user
-    account once accounts exist. Not trusted for security on its own."""
+    account once accounts exist. Not trusted for security on its own. sendBeacon can't set
+    headers, so a "device" field in the JSON body is accepted too."""
     d = (request.headers.get("X-Device-Id") or "").strip()
+    if not d and request.is_json:
+        d = str((request.get_json(silent=True) or {}).get("device") or "").strip()
     return d[:64] if d else None
 
 

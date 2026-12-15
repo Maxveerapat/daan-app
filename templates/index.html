@@ -1396,10 +1396,10 @@ function initMaps() {
 }
 
 function locate() {
-  if (!navigator.geolocation) { userLoc = DEFAULT_LOC; onLocated(false); return; }
+  if (!navigator.geolocation) { userLoc = DEFAULT_LOC; onLocated(false); track("loc", { result: "unsupported" }); return; }
   navigator.geolocation.getCurrentPosition(
-    p => { userLoc = [p.coords.latitude, p.coords.longitude]; onLocated(true); },
-    () => { userLoc = DEFAULT_LOC; onLocated(false); },
+    p => { userLoc = [p.coords.latitude, p.coords.longitude]; onLocated(true); track("loc", { result: "granted" }); },
+    err => { userLoc = DEFAULT_LOC; onLocated(false); track("loc", { result: ({ 1: "denied", 2: "unavailable", 3: "timeout" })[err && err.code] || "error" }); },
     { timeout: 6000 }
   );
 }
@@ -1499,7 +1499,7 @@ function renderLegalText() {
 }
 function legalAcked() { try { return localStorage.getItem("gd-legal") === LEGAL_VER; } catch (e) { return true; } }
 function showLegal() { renderLegalText(); $("legalBar").classList.add("on"); }
-$("lbOk").onclick = () => { try { localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {} $("legalBar").classList.remove("on"); setTimeout(maybeShowInstall, 800); };
+$("lbOk").onclick = () => { track("legal_ack"); try { localStorage.setItem("gd-legal", LEGAL_VER); } catch (e) {} $("legalBar").classList.remove("on"); setTimeout(maybeShowInstall, 800); };
 
 const FLAG_REASONS = ["fake", "wrong_place", "offensive", "other"];
 let flagId = null, flagReason = null;
@@ -2258,7 +2258,7 @@ function tripChanged() {
   if (tripDest) { document.activeElement && document.activeElement.blur(); buildRoute(); }
   else { activeField = "dest"; $("destInput").focus(); }
 }
-function setTripEnd(f, place) { hideRoutePrompt(); if (f === "orig") tripOrig = place; else tripDest = place; tripChanged(); }
+function setTripEnd(f, place) { hideRoutePrompt(); if (f === "orig") tripOrig = place; else { tripDest = place; track("route_dest", { pinned: place && place.name === t("pinned") }); } tripChanged(); }
 function pickPlace(i) {
   const r = suggestions[i]; if (!r) return;
   setTripEnd(activeField, { lat: r.lat, lng: r.lng, name: r.name });
@@ -2314,8 +2314,8 @@ async function buildRoute() {
   toast(t("calcRoute"));
   let raw;
   try { const js = await fetchRoutes(o, destLatLng); raw = js.routes || []; routeTraffic = !!js.traffic; }
-  catch (e) { return e.message === "quota" ? showRouteQuota() : toast(t("routeErr")); }
-  if (!raw.length) return toast(t("noRoute"));
+  catch (e) { track("route_fail", { reason: e.message === "quota" ? "quota" : "error" }); return e.message === "quota" ? showRouteQuota() : toast(t("routeErr")); }
+  if (!raw.length) { track("route_fail", { reason: "no_route" }); return toast(t("noRoute")); }
 
   // Routes come from the engine in its own order (by travel time). We annotate each
   // with the checkpoints that fall on it — we never reorder by checkpoint count or
@@ -2627,6 +2627,7 @@ function renderSteps() {
 }
 function goStep(i) {
   if (i > maxStep) return;
+  if (i > step) track("report_step", { step: STEPS[i] });
   step = i;
   renderSteps();
   const name = STEPS[i];
@@ -2749,16 +2750,20 @@ function openSheet() {
   $("sheet").addEventListener("click", e => { if (e.target === $("sheet") && !mapStepOpen()) closeSheet(); });
 })();
 
+let reportDone = false;
 function closeSheet() {
+  if ($("sheet").classList.contains("open") && !reportDone) track("report_cancel", { step: STEPS[step], reached: STEPS[maxStep] });
+  reportDone = false;
   $("sheet").classList.remove("open");
   stopHeadingWatch();
   stopCamera(); photoData = null; photoOk = false; photoProbs = undefined; $("camWrap").classList.remove("shot", "err"); $("camCheck").className = "";
 }
 
 async function submitReport() {
-  if (PHOTO_ON && !photoData) return toast(t("needPhoto"));
-  if (PHOTO_ON && !photoOk) return toast(t("photoBad"));
-  if (!reportPos && !isAdmin()) return toast(t("needGps"));
+  track("report_submit");
+  if (PHOTO_ON && !photoData) { track("report_fail", { reason: "no_photo" }); return toast(t("needPhoto")); }
+  if (PHOTO_ON && !photoOk) { track("report_fail", { reason: "photo_bad" }); return toast(t("photoBad")); }
+  if (!reportPos && !isAdmin()) { track("report_fail", { reason: "no_gps" }); return toast(t("needGps")); }
   const c = pickMap.getCenter();
   $("nextBtn").disabled = true;
   toast(t("verifying"));
@@ -2774,13 +2779,13 @@ async function submitReport() {
       })
     });
     js = await res.json();
-  } catch (e) { updateSubmit(); return toast(t("sendErr")); }
+  } catch (e) { updateSubmit(); track("report_fail", { reason: "network" }); return toast(t("sendErr")); }
   if (!res.ok || !js.ok) {
-    updateSubmit();
+    updateSubmit(); track("report_fail", { reason: js.error || "server_" + res.status });
     const msg = { need_gps: "needGps", too_far: "tooFar", rate_limited: "rateLimited" }[js.error];
     return toast(t(msg || "sendErr"));
   }
-  closeSheet();
+  reportDone = true; closeSheet();
   $("labelInput").value = ""; $("adCoords").value = ""; $("adSource").value = "";
   toast(js.merged ? t("merged") : t("sent"));
   loadCheckpoints();
@@ -2794,6 +2799,7 @@ function toast(msg) {
 }
 
 function switchTab(name) {
+  track("tab", { tab: name });
   if (name === "report") return openSheet();
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.id === "tab-" + name));
   document.querySelectorAll("#panel nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
@@ -2920,7 +2926,11 @@ contentDrag(document.querySelector("#sheetBody .steps"), {
 const IS_STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Analytics: one visit ping (platform, language, traffic source, first visit) + feature events.
+let trackN = 0;                                   // things the user actually did this visit (for "leave")
+const USER_ACTIONS = new Set(["detail_open", "route_dest", "route_search", "report_open", "filter", "cam_open", "cam_layer",
+  "share", "nav_google", "nav_apple", "place_save", "vote"]);
 function track(kind, meta) {
+  if (USER_ACTIONS.has(kind)) trackN++;
   fetch("/api/event", { method: "POST", headers: apiHeaders(), keepalive: true,
     body: JSON.stringify({ kind, meta: meta || null, standalone: IS_STANDALONE }) }).catch(() => {});
 }
@@ -2935,6 +2945,22 @@ function track(kind, meta) {
     body: JSON.stringify({ standalone: IS_STANDALONE, platform, lang, src: src || "direct", new: isNew,
                            theme: document.documentElement.dataset.theme || "dark" }) }).catch(() => {});
 })();
+// Where people leave: when the page is hidden (app switched, tab closed), send the screen they were on,
+// how long they stayed and how many things they did. sendBeacon survives the page closing.
+const T_LOAD = Date.now();
+let leftOnce = false;
+function sendLeave() {
+  if (leftOnce) return; leftOnce = true;
+  const open = $("sheet").classList.contains("open");
+  const where = open ? "report:" + STEPS[step] : $("camDlg").classList.contains("on") ? "camera"
+    : $("coach").classList.contains("on") ? "tour:" + (tourI + 1) : (document.querySelector(".tab.active") || {}).id === "tab-route"
+    ? (routeData.length ? (panelView === "detail" ? "route:detail" : "route:results") : "route:empty") : (panelView === "detail" ? "near:detail" : "near");
+  const body = JSON.stringify({ kind: "leave", standalone: IS_STANDALONE, device: deviceId(),
+    meta: { where, secs: Math.round((Date.now() - T_LOAD) / 1000), actions: trackN, loc: !!locReal } });
+  try { navigator.sendBeacon("/api/event", new Blob([body], { type: "application/json" })); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") sendLeave(); else leftOnce = false; });
+addEventListener("pagehide", sendLeave);
 // Install prompt: only offered when it is ONE tap. Chrome/Edge/Samsung Internet fire beforeinstallprompt
 // (whenever they decide the site is installable, often after a few seconds) and our button opens the
 // browser's own install dialog. iPhone/iPad can't be installed from a web page, so Safari users get the
@@ -3015,7 +3041,7 @@ function showTour() {
   tourI = 0; $("coach").classList.add("on"); track("tour_shown");
   setTimeout(placeCoach, 350);                // after the panel settles
 }
-function tourNext() { if (tourI < COACH.length - 1) { tourI++; placeCoach(); } else endTour(true); }
+function tourNext() { if (tourI < COACH.length - 1) { tourI++; placeCoach(); track("tour_step", { at: tourI + 1 }); } else endTour(true); }
 function endTour(finished) {
   $("coach").classList.remove("on");
   try { localStorage.setItem("gd-tour", "2"); } catch (e) {}

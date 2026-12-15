@@ -129,7 +129,7 @@
   </details>
 
   <details class="card" id="shotCard" style="margin-bottom:12px">
-    <summary class="card-h" style="cursor:pointer"><div><h3>Import from screenshots</h3><div class="q">Owner only. Screenshots of checkpoint lists (e.g. another app's feed). Text is read on this device, places are found on the map, then you tick what to add.</div></div></summary>
+    <summary class="card-h" style="cursor:pointer"><div><h3>Import from screenshots</h3><div class="q">Owner only. Screenshots of checkpoint lists (e.g. another app's feed). Text is read on this device, places are found on the map, and every report with a specific place is added straight away. Questions and places only found as a whole district/road are skipped and listed below.</div></div></summary>
     <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
       <label class="btn" style="cursor:pointer">Choose screenshots<input type="file" id="shotFiles" accept="image/*" multiple style="display:none" onchange="shotRead([...this.files]); this.value=''"></label>
       <button class="btn" id="shotGo" onclick="shotImport()" style="display:none">Add ticked reports</button>
@@ -495,7 +495,7 @@ async function bulkAdd() {
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const SHOT_TYPES = ["general", "motorbike", "alcohol", "black_smoke", "truck", "accident", "roadwork", "flood", "blocked"];
 const SHOT_SOURCE = "ผู้ขับขี่รายงาน (แหล่งภายนอก)";
-let shotWorker = null, shotItems = [];
+let shotWorker = null, shotItems = [], shotAdded = [];
 function bkkNow() { const d = new Date(Date.now() + 7 * 3600e3); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), mins: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
 function shotType(txt) {
   if (/ควันดำ|ควันด[ำํา]/.test(txt)) return "black_smoke";
@@ -514,9 +514,10 @@ function shotQueries(place) {
   let q = place.replace(/\s+/g, " ").trim()
     .replace(/บรมฯ/g, "บรมราชชนนี").replace(/นราธิวาส(?!ราช)/g, "นราธิวาสราชนครินทร์").replace(/พระราม\s*(\d)/g, "พระราม $1")
     .replace(/วิภาฯ/g, "วิภาวดีรังสิต").replace(/แจ้งฯ/g, "แจ้งวัฒนะ").replace(/เฉลิมฯ/g, "เฉลิมพระเกียรติ").replace(/รามฯ/g, "รามคำแหง").replace(/ซ\.\s*/g, "ซอย ").replace(/ถ\.\s*/g, "ถนน").replace(/ร\.?ร\.\s*/g, "โรงเรียน")
-    .replace(/^(มี)?ด่าน(ตรวจ)?\s*/, "").replace(/^(ตรง|หน้า|หลัง|ใกล้|ก่อนถึง|เลย|แถว)\s*/, "").replace(/^ปากซอย\s*/, "ซอย")
+    .replace(/^(มี)?ด่าน(ตรวจ)?\s*/, "").replace(/^(ตรง|หน้า|หลัง|ใกล้|ก่อนถึง|เลย|แถว|ที่)\s*/, "").replace(/^(ตรง|หน้า|หลัง|ใกล้)\s*/, "").replace(/^ปากซอย\s*/, "ซอย")
     .replace(/\s*-\s*/g, " ").replace(/\s*(ขาออก|ขาเข้า)\s*/g, " ").replace(/สาย\s*(\d)/g, "สาย $1")
-    .replace(/\s*(มุ่งหน้า|ก่อนถึง|และ|มีลูกเสือ|มีด่าน|ตั้ง).*$/, "").replace(/\s+/g, " ").trim();
+    .replace(/\s*(มุ่งหน้า|ก่อนถึง|และ|ตั้ง|ตัง|(?<!สถานี|ป้อม|สน\.)ตำรวจ|ระวัง|ดัก|จับ|เรียก|เช็ค|ตรวจ(?!คนเข้าเมือง)|ด่าน(?!เก็บเงิน|ทางด่วน)|มี(?=ด่าน|ตำรวจ|ลูกเสือ|คน|การ)).*$/, "")
+    .replace(/\s*(ครับ|ค่ะ|คะ|นะ|จ้า)+$/, "").replace(/\s+/g, " ").trim();
   const joined = joinThai(q), first = q.split(" ")[0];
   return [...new Set([joined, q, first].filter(x => x && x.length >= 3))];
 }
@@ -568,7 +569,13 @@ async function shotRead(files) {
   renderShots();
   out.textContent = `Found ${found.length} entries. Finding places…`;
   await shotGeocode(shotItems.filter(x => x.cands === null));
-  out.textContent = `${shotItems.filter(x => x.on).length} ticked to add · check each place, then press Add ticked reports.`;
+  // Add everything that is a real report with a specific place; no review step.
+  shotItems.forEach(x => { x.on = false;
+    if (x.why || !x.cands) return;
+    if (!x.cands.length) { x.why = "หาตำแหน่งไม่เจอ"; return; }
+    if (x.cands[0].area) { x.why = "เจอแค่ทั้งเขต/ทั้งถนน ปักหมุดไม่ได้"; return; }
+    x.on = true; });
+  await shotImport(true);
 }
 // Auto-tick only when the found place clearly IS the text: most of the (space-free) search text appears
 // in its name, any number (soi 24) matches, and it isn't a whole road or district.
@@ -593,14 +600,14 @@ async function shotGeocode(items) {
     let k = 0;
     batch.forEach(it => { const res = js && js.results ? it._qs.map(() => js.results[k++] || []) : [];
       const seen = new Set(); it.cands = res.flat().filter(c => { const id = c.lat.toFixed(4) + "," + c.lng.toFixed(4); if (seen.has(id)) return false; seen.add(id); return true; }).slice(0, 4);
-      it.cands.sort((a, b) => shotScore(it, b) - shotScore(it, a));
+      it.cands.sort((a, b) => (a.area ? 1 : 0) - (b.area ? 1 : 0) || shotScore(it, b) - shotScore(it, a));
       it.pick = 0; it.on = !it.why && it.cands.length > 0 && shotSure(it, it.cands[0]); it.sure = it.cands.length > 0 && shotSure(it, it.cands[0]); });
     renderShots();
   }
 }
 function renderShots() {
   document.getElementById("shotGo").style.display = shotItems.length ? "" : "none";
-  document.getElementById("shotRows").innerHTML = shotItems.map((it, i) => {
+  document.getElementById("shotRows").innerHTML = (shotAdded.length ? `<div class="q" style="margin-bottom:6px"><b>Added:</b><br>${shotAdded.map(esc2).join("<br>")}</div>` : "") + shotItems.map((it, i) => {
     const c = it.cands && it.cands[it.pick];
     const candSel = it.cands === null ? `<span class="q">Finding…</span>` : it.cands.length
       ? `<select onchange="shotItems[${i}].pick=+this.value;renderShots()">${it.cands.map((c, j) => `<option value="${j}" ${j === it.pick ? "selected" : ""}>${esc2(c.name || c.address)} — ${esc2(c.address.slice(0, 60))}</option>`).join("")}</select>`
@@ -618,9 +625,10 @@ function renderShots() {
 }
 function shotCount() { const n = shotItems.filter(x => x.on).length; document.getElementById("shotGo").textContent = `Add ${n} ticked report${n === 1 ? "" : "s"}`; }
 async function shotSearch(i) { const it = shotItems[i]; it.cands = null; renderShots(); await shotGeocode([it]); }
-async function shotImport() {
+async function shotImport(auto) {
   const pick = shotItems.filter(x => x.on && x.cands && x.cands[x.pick]);
-  if (!pick.length) return;
+  const skipped = shotItems.filter(x => !pick.includes(x));
+  if (!pick.length) { document.getElementById("shotOut").textContent = `Nothing to add · ${skipped.length} skipped (see below)`; renderShots(); return; }
   const out = document.getElementById("shotOut"); out.textContent = "Adding…";
   const reports = pick.map(x => { const c = x.cands[x.pick];
     return { lat: c.lat, lng: c.lng, type: x.type, label: x.label, minutes_ago: `${x.hh}:${String(x.mm).padStart(2, "0")}`, source_name: SHOT_SOURCE }; });
@@ -628,8 +636,9 @@ async function shotImport() {
     headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reports }) }).then(r => r.json()).catch(() => null);
   if (!js || !js.results) { out.textContent = "Failed"; return; }
   const ok = js.results.filter(r => r.ok);
-  out.textContent = `${ok.length} added (${ok.filter(r => r.merged).length} merged into existing)`;
-  shotItems = shotItems.filter(x => !pick.includes(x)); renderShots();
+  out.textContent = `${ok.length} added (${ok.filter(r => r.merged).length} merged into existing) · ${skipped.length} skipped (below — fix the search and tick to add)`;
+  shotAdded = shotAdded.concat(pick.map(x => `${String(x.hh).padStart(2, "0")}:${String(x.mm).padStart(2, "0")} ${x.label} → ${x.cands[x.pick].name || x.cands[x.pick].address.slice(0, 40)}`));
+  shotItems = skipped; renderShots();
 }
 </script>
 </body>
